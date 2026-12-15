@@ -34,11 +34,13 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        // UI tests back their fake API with the real repository, which uses node:sqlite.
         resolve: { alias },
         test: {
           name: 'renderer',
           globals: true,
-          environment: 'jsdom',
+          // jsdom, but resolved like Node so the fake API can use the real node:sqlite repository.
+          environment: './src/renderer/src/test/jsdom-node-environment.ts',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           setupFiles: ['src/renderer/src/test/setup.ts']
         }

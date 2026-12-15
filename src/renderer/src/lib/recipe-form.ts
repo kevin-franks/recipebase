@@ -9,6 +9,13 @@ export interface IngredientFields {
   note: string
 }
 
+export interface ComponentFields {
+  key: string
+  /** The included recipe's id as text, or '' when none is chosen yet. */
+  recipeId: string
+  amount: string
+}
+
 export interface RecipeFormValues {
   title: string
   description: string
@@ -19,6 +26,7 @@ export interface RecipeFormValues {
   source: string
   tags: string[]
   ingredients: IngredientFields[]
+  components: ComponentFields[]
 }
 
 export type RecipeFormErrors = Partial<Record<string, string>>
@@ -27,6 +35,11 @@ let nextKey = 0
 export function emptyIngredient(): IngredientFields {
   nextKey += 1
   return { key: `ingredient-${nextKey}`, quantity: '', unit: '', name: '', note: '' }
+}
+
+export function emptyComponent(): ComponentFields {
+  nextKey += 1
+  return { key: `component-${nextKey}`, recipeId: '', amount: '1' }
 }
 
 export function toFormValues(recipe: Recipe | null): RecipeFormValues {
@@ -48,7 +61,12 @@ export function toFormValues(recipe: Recipe | null): RecipeFormValues {
           name: i.name,
           note: i.note ?? ''
         }))
-      : [emptyIngredient()]
+      : [emptyIngredient()],
+    components: (recipe?.components ?? []).map((c) => ({
+      ...emptyComponent(),
+      recipeId: String(c.recipeId),
+      amount: formatQuantity(c.amount)
+    }))
   }
 }
 
@@ -86,6 +104,15 @@ export function fromFormValues(
     }
   })
 
+  const components = values.components.map((c, index) => {
+    if (c.recipeId === '') errors[`components.${index}.recipeId`] = 'Choose a recipe'
+    const amount = parseQuantity(c.amount)
+    if (amount === null || Number.isNaN(amount) || amount <= 0 || amount > 100) {
+      errors[`components.${index}.amount`] = 'Use an amount like 1, 2 or 1/2 (up to 100)'
+    }
+    return { recipeId: Number(c.recipeId), amount: amount ?? 1 }
+  })
+
   const input: RecipeInput = {
     title: values.title,
     description: values.description,
@@ -95,14 +122,19 @@ export function fromFormValues(
     instructions: values.instructions,
     source: values.source,
     tags: values.tags,
-    ingredients
+    ingredients,
+    components
   }
 
   const parsed = RecipeInputSchema.safeParse(input)
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       // Tag errors are shown once for the whole field, whichever tag caused them.
-      const path = issue.path[0] === 'tags' ? 'tags' : issue.path.join('.')
+      // Included-recipe rows are checked above; only the list-wide rule (no repeats) comes from here.
+      if (issue.path[0] === 'components' && issue.path.length > 1) continue
+      const path = ['tags', 'components'].includes(String(issue.path[0]))
+        ? String(issue.path[0])
+        : issue.path.join('.')
       errors[path] ??= issue.message
     }
   }

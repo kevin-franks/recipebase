@@ -21,6 +21,9 @@ export function RecipeCard({
       {recipe.description && (
         <span className="line-clamp-2 text-sm text-muted-foreground">{recipe.description}</span>
       )}
+      {recipe.includes.length > 0 && (
+        <span className="text-xs text-muted-foreground">Includes {recipe.includes.join(', ')}</span>
+      )}
       {recipe.tags.length > 0 && (
         <span className="flex flex-wrap gap-1">
           {recipe.tags.map((tag) => (

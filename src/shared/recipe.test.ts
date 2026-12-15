@@ -1,4 +1,10 @@
-import { normalizeTag, RecipeIdSchema, RecipeInputSchema, RecipeSearchSchema } from './recipe'
+import {
+  normalizeTag,
+  RecipeIdSchema,
+  RecipeInputSchema,
+  RecipeSearchSchema,
+  userErrorMessage
+} from './recipe'
 
 describe('RecipeInputSchema', () => {
   it('fills defaults and turns blank text into null', () => {
@@ -11,7 +17,8 @@ describe('RecipeInputSchema', () => {
       instructions: null,
       source: 'Mum',
       ingredients: [],
-      tags: []
+      tags: [],
+      components: []
     })
   })
 
@@ -57,5 +64,37 @@ describe('RecipeSearchSchema', () => {
   it('normalizes tags and rejects unknown match modes', () => {
     expect(RecipeSearchSchema.parse({ tags: ['Vegan'] }).tags).toEqual(['vegan'])
     expect(RecipeSearchSchema.safeParse({ match: 'some' }).success).toBe(false)
+  })
+})
+
+describe('components', () => {
+  it('defaults the amount to 1 and rejects duplicates and bad amounts', () => {
+    expect(
+      RecipeInputSchema.parse({ title: 'Pie', components: [{ recipeId: 2 }] }).components
+    ).toEqual([{ recipeId: 2, amount: 1 }])
+    const dupes = RecipeInputSchema.safeParse({
+      title: 'Pie',
+      components: [{ recipeId: 2 }, { recipeId: 2, amount: 2 }]
+    })
+    expect(dupes.success).toBe(false)
+    expect(dupes.error?.issues[0]?.message).toBe('Each recipe can only be included once')
+    expect(
+      RecipeInputSchema.safeParse({ title: 'Pie', components: [{ recipeId: 2, amount: 0 }] })
+        .success
+    ).toBe(false)
+    expect(
+      RecipeInputSchema.safeParse({ title: 'Pie', components: [{ recipeId: 0 }] }).success
+    ).toBe(false)
+  })
+})
+
+describe('userErrorMessage', () => {
+  it('finds messages meant for the person inside IPC errors', () => {
+    const ipc = new Error(
+      "Error invoking remote method 'recipes:update': RecipeBaseError: A recipe can't include itself"
+    )
+    expect(userErrorMessage(ipc)).toBe("A recipe can't include itself")
+    expect(userErrorMessage(new Error('Error invoking remote method: ZodError: [...]'))).toBeNull()
+    expect(userErrorMessage('RecipeBaseError: plain text')).toBe('plain text')
   })
 })

@@ -29,7 +29,9 @@ export function RecipesPage({ initialRecipeId, onTagSelect }: RecipesPageProps =
     case 'detail':
       return (
         <RecipeDetail
+          key={view.id}
           id={view.id}
+          onOpen={toDetail}
           onBack={toList}
           onEdit={(recipe) => setView({ mode: 'edit', recipe })}
           onDeleted={toList}

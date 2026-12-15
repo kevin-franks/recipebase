@@ -76,6 +76,22 @@ export const MIGRATIONS: readonly Migration[] = [
              ''
       FROM recipes r;
     `
+  },
+  {
+    version: 3,
+    name: 'recipe components',
+    sql: `
+      CREATE TABLE recipe_components (
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        component_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE RESTRICT,
+        position INTEGER NOT NULL,
+        amount REAL NOT NULL DEFAULT 1 CHECK (amount > 0),
+        PRIMARY KEY (recipe_id, component_id),
+        CHECK (recipe_id <> component_id)
+      ) WITHOUT ROWID;
+
+      CREATE INDEX recipe_components_component ON recipe_components(component_id);
+    `
   }
 ]
 

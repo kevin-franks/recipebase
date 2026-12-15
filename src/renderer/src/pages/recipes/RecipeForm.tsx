@@ -1,10 +1,12 @@
 import { Plus, X } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import type { Recipe } from '@shared/recipe'
+import { userErrorMessage, type Recipe, type RecipeSummary } from '@shared/recipe'
 import { Button } from '@renderer/components/ui/button'
-import { Input, Label, Textarea } from '@renderer/components/ui/input'
+import { fieldClass, Input, Label, Textarea } from '@renderer/components/ui/input'
+import { cn } from '@renderer/lib/utils'
 import { TagInput } from '@renderer/components/TagInput'
 import {
+  emptyComponent,
   emptyIngredient,
   fromFormValues,
   isFilled,
@@ -20,12 +22,14 @@ interface RecipeFormProps {
   onCancel: () => void
 }
 
-type TextField = Exclude<keyof RecipeFormValues, 'ingredients' | 'tags'>
+type TextField = Exclude<keyof RecipeFormValues, 'ingredients' | 'tags' | 'components'>
 
 export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
   const [values, setValues] = useState(() => toFormValues(recipe))
   const [errors, setErrors] = useState<RecipeFormErrors>({})
-  const [saveFailed, setSaveFailed] = useState(false)
+  // false when there is no error; otherwise the message to show, or null for a generic one.
+  const [saveError, setSaveError] = useState<string | null | false>(false)
+  const [recipeOptions, setRecipeOptions] = useState<RecipeSummary[]>([])
   const [saving, setSaving] = useState(false)
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([])
   const id = useId()
@@ -42,6 +46,17 @@ export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    window.api.recipes
+      .list()
+      .then((list) => active && setRecipeOptions(list.filter((r) => r.id !== recipe?.id)))
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [recipe?.id])
+
   const set = (field: TextField, value: string) => setValues((v) => ({ ...v, [field]: value }))
   const setIngredient = (key: string, field: keyof IngredientFields, value: string) =>
     setValues((v) => ({
@@ -53,6 +68,16 @@ export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
   const removeIngredient = (key: string) =>
     setValues((v) => ({ ...v, ingredients: v.ingredients.filter((i) => i.key !== key) }))
 
+  const setComponent = (key: string, field: 'recipeId' | 'amount', value: string) =>
+    setValues((v) => ({
+      ...v,
+      components: v.components.map((c) => (c.key === key ? { ...c, [field]: value } : c))
+    }))
+  const addComponent = () =>
+    setValues((v) => ({ ...v, components: [...v.components, emptyComponent()] }))
+  const removeComponent = (key: string) =>
+    setValues((v) => ({ ...v, components: v.components.filter((c) => c.key !== key) }))
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     const result = fromFormValues(values)
@@ -62,14 +87,14 @@ export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
     }
     setErrors({})
     setSaving(true)
-    setSaveFailed(false)
+    setSaveError(false)
     try {
       const saved = recipe
         ? await window.api.recipes.update(recipe.id, result.input)
         : await window.api.recipes.create(result.input)
       onSaved(saved)
-    } catch {
-      setSaveFailed(true)
+    } catch (error) {
+      setSaveError(userErrorMessage(error))
       setSaving(false)
     }
   }
@@ -152,6 +177,69 @@ export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
       </div>
 
       <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-sm font-medium">Includes other recipes</legend>
+        <p className="text-xs text-muted-foreground">
+          Reuse a recipe, like a pie crust, without typing it again. Its ingredients and steps
+          appear first, and changes to it show up here too.
+        </p>
+        {values.components.map((component, row) => {
+          const n = row + 1
+          const recipeError = errors[`components.${row}.recipeId`]
+          const amountError = errors[`components.${row}.amount`]
+          return (
+            <div key={component.key} className="flex flex-col gap-1">
+              <div className="grid grid-cols-[1fr_6rem_auto] items-center gap-2">
+                <select
+                  aria-label={`Included recipe ${n}`}
+                  className={cn(fieldClass, 'h-9')}
+                  value={component.recipeId}
+                  aria-invalid={recipeError ? true : undefined}
+                  onChange={(e) => setComponent(component.key, 'recipeId', e.target.value)}
+                >
+                  <option value="">Choose a recipe…</option>
+                  {recipeOptions.map((option) => (
+                    <option key={option.id} value={String(option.id)}>
+                      {option.title}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1">
+                  <span className="text-sm text-muted-foreground" aria-hidden>
+                    ×
+                  </span>
+                  <Input
+                    aria-label={`Included recipe ${n} amount`}
+                    value={component.amount}
+                    aria-invalid={amountError ? true : undefined}
+                    onChange={(e) => setComponent(component.key, 'amount', e.target.value)}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove included recipe ${n}`}
+                  onClick={() => removeComponent(component.key)}
+                >
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </div>
+              {(recipeError || amountError) && (
+                <p className="text-xs text-red-600">
+                  {[recipeError, amountError].filter(Boolean).join('. ')}
+                </p>
+              )}
+            </div>
+          )
+        })}
+        {errors.components && <p className="text-xs text-red-600">{errors.components}</p>}
+        <Button type="button" variant="outline" className="self-start" onClick={addComponent}>
+          <Plus className="size-4" aria-hidden />
+          Include a recipe
+        </Button>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-sm font-medium">Ingredients</legend>
         {values.ingredients.map((ingredient, row) => {
           const index = filledIndex.get(ingredient.key)
@@ -224,9 +312,9 @@ export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
 
       {field('source', 'Source', { placeholder: 'Cookbook, website or person' })}
 
-      {saveFailed && (
+      {saveError !== false && (
         <p role="alert" className="text-sm text-red-600">
-          The recipe could not be saved. Please try again.
+          {saveError ?? 'The recipe could not be saved. Please try again.'}
         </p>
       )}
 

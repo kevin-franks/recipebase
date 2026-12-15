@@ -1,5 +1,11 @@
 import type { Recipe } from '@shared/recipe'
-import { emptyIngredient, fromFormValues, toFormValues, type RecipeFormValues } from './recipe-form'
+import {
+  emptyComponent,
+  emptyIngredient,
+  fromFormValues,
+  toFormValues,
+  type RecipeFormValues
+} from './recipe-form'
 
 const recipe: Recipe = {
   id: 7,
@@ -15,6 +21,9 @@ const recipe: Recipe = {
     { id: 1, quantity: 1.5, unit: 'cup', name: 'flour', note: null },
     { id: 2, quantity: null, unit: null, name: 'salt', note: 'a pinch' }
   ],
+  components: [{ recipeId: 3, title: 'Syrup', amount: 0.5 }],
+  usedIn: [],
+  sections: [],
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z'
 }
@@ -27,6 +36,7 @@ describe('toFormValues', () => {
     expect(values.title).toBe('')
     expect(values.ingredients).toHaveLength(1)
     expect(values.ingredients[0]).toMatchObject({ quantity: '', unit: '', name: '', note: '' })
+    expect(values.components).toEqual([])
   })
 
   it('fills the form from a saved recipe', () => {
@@ -41,6 +51,12 @@ describe('toFormValues', () => {
     expect(values.ingredients.map(({ key: _key, ...rest }) => rest)).toEqual([
       { quantity: '1 1/2', unit: 'cup', name: 'flour', note: '' },
       { quantity: '', unit: '', name: 'salt', note: 'a pinch' }
+    ])
+  })
+
+  it('fills included recipes with their amounts', () => {
+    expect(toFormValues(recipe).components.map(({ key: _key, ...rest }) => rest)).toEqual([
+      { recipeId: '3', amount: '1/2' }
     ])
   })
 
@@ -110,6 +126,32 @@ describe('fromFormValues', () => {
         'ingredients.1.name': 'Ingredient name is required'
       }
     })
+  })
+
+  it('checks each included recipe has a recipe and a sensible amount', () => {
+    const values = blank()
+    values.components = [
+      { ...emptyComponent(), amount: '' },
+      { ...emptyComponent(), recipeId: '4', amount: 'lots' },
+      { ...emptyComponent(), recipeId: '5', amount: '101' },
+      { ...emptyComponent(), recipeId: '6', amount: '1/2' }
+    ]
+    expect(fromFormValues(values)).toEqual({
+      ok: false,
+      errors: {
+        'components.0.recipeId': 'Choose a recipe',
+        'components.0.amount': 'Use an amount like 1, 2 or 1/2 (up to 100)',
+        'components.1.amount': 'Use an amount like 1, 2 or 1/2 (up to 100)',
+        'components.2.amount': 'Use an amount like 1, 2 or 1/2 (up to 100)'
+      }
+    })
+  })
+
+  it('passes included recipes through with their amounts', () => {
+    const values = blank()
+    values.components = [{ ...emptyComponent(), recipeId: '6', amount: '1 1/2' }]
+    const result = fromFormValues(values)
+    expect(result.ok && result.input.components).toEqual([{ recipeId: 6, amount: 1.5 }])
   })
 
   it('reports schema limits such as an overlong title', () => {

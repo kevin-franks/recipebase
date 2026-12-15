@@ -4,7 +4,7 @@ import { createFakeApi } from '@renderer/test/fake-api'
 import { RecipeDetail } from './RecipeDetail'
 
 describe('RecipeDetail', () => {
-  const props = { onBack: vi.fn(), onEdit: vi.fn(), onDeleted: vi.fn() }
+  const props = { onBack: vi.fn(), onEdit: vi.fn(), onDeleted: vi.fn(), onOpen: vi.fn() }
 
   it('shows a message for a recipe that no longer exists', async () => {
     createFakeApi()

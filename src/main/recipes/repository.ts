@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   RecipeInputSchema,
   RecipeSearchSchema,
+  type Component,
+  type DeleteResult,
   type Ingredient,
   type Recipe,
   type RecipeInput,
@@ -10,6 +12,7 @@ import {
   type TagCount,
   type ValidRecipeInput
 } from '@shared/recipe'
+import { ancestorIds, checkComponents, expandSections, usedIn } from './components'
 import { toFtsQuery } from './search'
 
 interface RecipeRow {
@@ -34,6 +37,7 @@ interface SummaryRow {
   cook_minutes: number | null
   ingredient_count: number
   tags: string | null
+  includes: string | null
   updated_at: string
 }
 
@@ -49,7 +53,10 @@ const SUMMARY_COLUMNS = `
   (SELECT COUNT(*) FROM ingredients i WHERE i.recipe_id = r.id) AS ingredient_count,
   (SELECT group_concat(name, char(31)) FROM (
      SELECT t.name FROM recipe_tags rt JOIN tags t ON t.id = rt.tag_id
-     WHERE rt.recipe_id = r.id ORDER BY t.name)) AS tags`
+     WHERE rt.recipe_id = r.id ORDER BY t.name)) AS tags,
+  (SELECT group_concat(title, char(31)) FROM (
+     SELECT c.title FROM recipe_components rc JOIN recipes c ON c.id = rc.component_id
+     WHERE rc.recipe_id = r.id ORDER BY rc.position)) AS includes`
 
 export interface RecipeRepository {
   list(): RecipeSummary[]
@@ -57,7 +64,7 @@ export interface RecipeRepository {
   get(id: number): Recipe | null
   create(input: RecipeInput): Recipe
   update(id: number, input: RecipeInput): Recipe
-  delete(id: number): boolean
+  delete(id: number): DeleteResult
   listTags(): TagCount[]
 }
 
@@ -92,13 +99,28 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
       'DELETE FROM tags WHERE NOT EXISTS (SELECT 1 FROM recipe_tags rt WHERE rt.tag_id = tags.id)'
     ),
     deleteFts: db.prepare('DELETE FROM recipes_fts WHERE rowid = ?'),
+    // A recipe's ingredients include those of every recipe it includes, so "butter" finds a pie.
     insertFts: db.prepare(`
       INSERT INTO recipes_fts (rowid, title, description, ingredients, tags)
       SELECT r.id, r.title, coalesce(r.description, ''),
-             coalesce((SELECT group_concat(i.name, ' ') FROM ingredients i WHERE i.recipe_id = r.id), ''),
+             coalesce((
+               WITH RECURSIVE parts(id, depth) AS (
+                 SELECT r.id, 0
+                 UNION
+                 SELECT rc.component_id, parts.depth + 1 FROM recipe_components rc
+                 JOIN parts ON rc.recipe_id = parts.id WHERE parts.depth < 20)
+               SELECT group_concat(i.name, ' ') FROM ingredients i WHERE i.recipe_id IN (SELECT id FROM parts)
+             ), ''),
              coalesce((SELECT group_concat(t.name, ' ') FROM recipe_tags rt JOIN tags t ON t.id = rt.tag_id
                        WHERE rt.recipe_id = r.id), '')
       FROM recipes r WHERE r.id = ?`),
+    components: db.prepare(`
+      SELECT rc.component_id AS recipeId, c.title, rc.amount FROM recipe_components rc
+      JOIN recipes c ON c.id = rc.component_id WHERE rc.recipe_id = ? ORDER BY rc.position`),
+    deleteComponents: db.prepare('DELETE FROM recipe_components WHERE recipe_id = ?'),
+    insertComponent: db.prepare(
+      'INSERT INTO recipe_components (recipe_id, component_id, position, amount) VALUES (?, ?, ?, ?)'
+    ),
     listTags: db.prepare(`
       SELECT t.name, COUNT(*) AS count FROM tags t JOIN recipe_tags rt ON rt.tag_id = t.id
       GROUP BY t.id ORDER BY t.name`)
@@ -135,8 +157,16 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
     }
     statements.deleteUnusedTags.run()
 
-    statements.deleteFts.run(recipeId)
-    statements.insertFts.run(recipeId)
+    statements.deleteComponents.run(recipeId)
+    recipe.components.forEach((component, position) => {
+      statements.insertComponent.run(recipeId, component.recipeId, position, component.amount)
+    })
+
+    // This recipe's search row changes, and so do those of every recipe that includes it.
+    for (const id of [recipeId, ...ancestorIds(db, recipeId)]) {
+      statements.deleteFts.run(id)
+      statements.insertFts.run(id)
+    }
   }
 
   function transaction<T>(work: () => T): T {
@@ -156,6 +186,7 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
       id: row.id,
       title: row.title,
       tags: row.tags ? row.tags.split(TAG_SEPARATOR) : [],
+      includes: row.includes ? row.includes.split(TAG_SEPARATOR) : [],
       description: row.description,
       servings: row.servings,
       totalMinutes: totalMinutes(row.prep_minutes, row.cook_minutes),
@@ -209,6 +240,9 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
       source: row.source,
       ingredients: statements.ingredients.all(id) as unknown as Ingredient[],
       tags: (statements.recipeTags.all(id) as { name: string }[]).map((t) => t.name),
+      components: statements.components.all(id) as unknown as Component[],
+      usedIn: usedIn(db, id),
+      sections: expandSections(db, id),
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }
@@ -222,6 +256,7 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
     create(input) {
       const recipe = RecipeInputSchema.parse(input)
       const id = transaction(() => {
+        checkComponents(db, null, recipe.components)
         const { lastInsertRowid } = statements.insert.run(...fields(recipe))
         writeChildren(Number(lastInsertRowid), recipe)
         return Number(lastInsertRowid)
@@ -234,6 +269,7 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
       transaction(() => {
         const { changes } = statements.update.run(...fields(recipe), id)
         if (changes === 0) throw new Error(`Recipe ${id} not found`)
+        checkComponents(db, id, recipe.components)
         writeChildren(id, recipe)
       })
       return get(id) as Recipe
@@ -241,9 +277,12 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
 
     delete(id) {
       return transaction(() => {
+        const users = usedIn(db, id)
+        if (users.length > 0) return { deleted: false, usedIn: users }
+        // Recipes this one included lose a parent, so their search rows stay as they are.
         const deleted = statements.delete.run(id).changes > 0
         statements.deleteUnusedTags.run()
-        return deleted
+        return { deleted, usedIn: [] }
       })
     },
 

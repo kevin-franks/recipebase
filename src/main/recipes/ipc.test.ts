@@ -14,7 +14,7 @@ function setup() {
     get: vi.fn(() => null),
     create: vi.fn(),
     update: vi.fn(),
-    delete: vi.fn(() => true),
+    delete: vi.fn(() => ({ deleted: true, usedIn: [] })),
     search: vi.fn(() => []),
     listTags: vi.fn(() => [])
   }
@@ -30,7 +30,7 @@ describe('recipe IPC handlers', () => {
     call(IpcChannels.getRecipe, 3)
     call(IpcChannels.createRecipe, { title: 'Soup' })
     call(IpcChannels.updateRecipe, 3, { title: 'Stew' })
-    expect(call(IpcChannels.deleteRecipe, 3)).toBe(true)
+    expect(call(IpcChannels.deleteRecipe, 3)).toEqual({ deleted: true, usedIn: [] })
     call(IpcChannels.searchRecipes, { text: 'soup', tags: ['Vegan'] })
     call(IpcChannels.listTags)
     expect(repo.search).toHaveBeenCalledWith({ text: 'soup', tags: ['vegan'], match: 'all' })

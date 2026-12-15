@@ -86,10 +86,10 @@ describe('recipe repository', () => {
 
   it('deletes a recipe and its ingredients', () => {
     const { id } = repo.create(pancakes)
-    expect(repo.delete(id)).toBe(true)
+    expect(repo.delete(id)).toEqual({ deleted: true, usedIn: [] })
     expect(repo.get(id)).toBeNull()
     expect(db.prepare('SELECT COUNT(*) AS n FROM ingredients').get()).toEqual({ n: 0 })
-    expect(repo.delete(id)).toBe(false)
+    expect(repo.delete(id)).toEqual({ deleted: false, usedIn: [] })
   })
 
   it('rejects invalid input before touching the database', () => {
