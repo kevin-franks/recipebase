@@ -1,0 +1,48 @@
+# RecipeBase
+
+A local, offline recipe manager for macOS and Windows. Recipes are stored on your computer, and the
+app never needs an internet connection.
+
+## Getting started
+
+Requires Node.js 22 or newer.
+
+```bash
+npm install
+npm run dev        # start the app with hot reload
+```
+
+## Scripts
+
+| Command                 | What it does                                        |
+| ----------------------- | --------------------------------------------------- |
+| `npm run dev`           | Run the app in development mode                     |
+| `npm test`              | Unit and component tests (Vitest)                   |
+| `npm run test:coverage` | Tests with a coverage report; fails below 90%       |
+| `npm run test:e2e`      | Build the app and run end-to-end tests (Playwright) |
+| `npm run lint`          | ESLint                                              |
+| `npm run typecheck`     | TypeScript checks for the main process and the UI   |
+| `npm run format`        | Format code with Prettier                           |
+| `npm run package:mac`   | Build a macOS installer (.dmg) into `dist/`         |
+| `npm run package:win`   | Build a Windows installer (.exe) into `dist/`       |
+
+On Linux, run end-to-end tests under a virtual display: `xvfb-run -a npm run test:e2e`.
+
+## Project layout
+
+```
+src/
+  main/       Electron main process: window, IPC, offline network guard
+  preload/    The small typed API the UI can call (window.api)
+  renderer/   React UI (Tailwind CSS, shadcn/ui-style components)
+  shared/     Types and IPC channel names used on both sides
+e2e/          Playwright end-to-end tests that launch the real app
+```
+
+## Offline by design
+
+- Fonts and icons are bundled; nothing loads from a CDN.
+- The main process cancels every request that would leave the computer, and a Content Security
+  Policy blocks remote connections from the UI.
+- Spellchecker dictionary downloads are turned off.
+- End-to-end tests fail if the app makes any remote request.
