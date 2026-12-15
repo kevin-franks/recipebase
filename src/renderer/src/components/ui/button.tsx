@@ -10,7 +10,8 @@ export const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
-        outline: 'border border-border bg-card hover:bg-accent hover:text-accent-foreground'
+        outline: 'border border-border bg-card hover:bg-accent hover:text-accent-foreground',
+        destructive: 'bg-red-600 text-white hover:bg-red-700'
       },
       size: {
         default: 'h-9 px-4',

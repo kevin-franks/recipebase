@@ -1,35 +1,22 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Page
-} from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { launchApp, makeUserDataDir } from './launch'
 import packageJson from '../package.json'
 
 let app: ElectronApplication
 let page: Page
 const remoteRequests: string[] = []
-const userDataDir = mkdtempSync(join(tmpdir(), 'recipebase-e2e-'))
+const userData = makeUserDataDir()
 
 test.beforeAll(async () => {
-  app = await electron.launch({
-    args: [resolve('.'), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
-    env: { ...process.env, RECIPEBASE_USER_DATA_DIR: userDataDir }
-  })
-  page = await app.firstWindow()
+  ;({ app, page } = await launchApp(userData.dir))
   page.on('request', (request) => {
     if (/^(https?|wss?):/.test(request.url())) remoteRequests.push(request.url())
   })
-  await page.waitForLoadState('domcontentloaded')
 })
 
 test.afterAll(async () => {
   await app.close()
-  rmSync(userDataDir, { recursive: true, force: true })
+  userData.cleanup()
 })
 
 test('opens the main window on the recipes page', async () => {

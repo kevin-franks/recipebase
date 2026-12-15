@@ -1,7 +1,16 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { tempDir } from './test-utils'
 import type { BrowserWindow } from 'electron'
 import { IpcChannels } from '@shared/ipc'
-import { getAppInfo, installNetworkGuard, openMainWindow, startApp, type MainDeps } from './app'
+import {
+  DATABASE_FILE,
+  getAppInfo,
+  installNetworkGuard,
+  openMainWindow,
+  startApp,
+  type MainDeps
+} from './app'
 
 function makeWindow() {
   const handlers: Record<string, () => void> = {}
@@ -25,9 +34,15 @@ function makeWindow() {
   }
 }
 
+let dataDir: string
+let cleanup: () => void
+beforeEach(() => ({ dir: dataDir, cleanup } = tempDir()))
+afterEach(() => cleanup())
+
 function makeDeps(overrides: Partial<MainDeps> = {}) {
   const appHandlers: Record<string, () => void> = {}
-  const ipcHandlers: Record<string, () => unknown> = {}
+  const ipcHandlers: Record<string, (...args: unknown[]) => unknown> = {}
+  const setSpellCheckerEnabled = vi.fn()
   let requestFilter:
     ((details: { url: string }, cb: (r: { cancel: boolean }) => void) => void) | undefined
   const windows: ReturnType<typeof makeWindow>[] = []
@@ -41,16 +56,18 @@ function makeDeps(overrides: Partial<MainDeps> = {}) {
       }) as unknown as MainDeps['app']['on'],
       quit: vi.fn(),
       setPath: vi.fn(),
+      getPath: vi.fn(() => dataDir),
       getName: () => 'RecipeBase',
       getVersion: () => '0.1.0'
     },
     ipcMain: {
-      handle: vi.fn((channel: string, fn: () => unknown) => {
+      handle: vi.fn((channel: string, fn: (...args: unknown[]) => unknown) => {
         ipcHandlers[channel] = fn
       })
     },
     getSession: () =>
       ({
+        setSpellCheckerEnabled,
         webRequest: {
           onBeforeRequest: vi.fn((fn: typeof requestFilter) => {
             requestFilter = fn
@@ -74,6 +91,7 @@ function makeDeps(overrides: Partial<MainDeps> = {}) {
     ipcHandlers,
     windows,
     openWindows,
+    setSpellCheckerEnabled,
     filter: (url: string) => {
       let result: { cancel: boolean } | undefined
       requestFilter?.({ url }, (r) => (result = r))
@@ -95,6 +113,7 @@ describe('installNetworkGuard', () => {
     installNetworkGuard(ctx.deps)
     expect(ctx.filter('https://example.com')).toEqual({ cancel: true })
     expect(ctx.filter('file:///out/renderer/index.html')).toEqual({ cancel: false })
+    expect(ctx.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
   })
 
   it('allows the dev server while developing', () => {
@@ -141,6 +160,19 @@ describe('startApp', () => {
       platform: 'win32'
     })
     expect(ctx.windows).toHaveLength(1)
+  })
+
+  it('opens the recipe database in the app data folder and closes it on quit', async () => {
+    const ctx = makeDeps()
+    const db = await startApp(ctx.deps)
+    expect(existsSync(join(dataDir, DATABASE_FILE))).toBe(true)
+    expect(ctx.deps.app.getPath).toHaveBeenCalledWith('userData')
+    const created = (await ctx.ipcHandlers[IpcChannels.createRecipe]!({}, { title: 'Soup' })) as {
+      id: number
+    }
+    expect(ctx.ipcHandlers[IpcChannels.getRecipe]!({}, created.id)).toMatchObject({ title: 'Soup' })
+    ctx.appHandlers['will-quit']!()
+    expect(db.isOpen).toBe(false)
   })
 
   it('uses the default app data folder unless told otherwise', async () => {

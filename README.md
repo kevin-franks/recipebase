@@ -36,11 +36,24 @@ On Linux, run end-to-end tests under a virtual display: `xvfb-run -a npm run tes
 ```
 src/
   main/       Electron main process: window, IPC, offline network guard
+    db/       SQLite connection, numbered migrations and backups
+    recipes/  Recipe repository and its IPC handlers
   preload/    The small typed API the UI can call (window.api)
   renderer/   React UI (Tailwind CSS, shadcn/ui-style components)
   shared/     Types and IPC channel names used on both sides
 e2e/          Playwright end-to-end tests that launch the real app
 ```
+
+## Where your recipes are stored
+
+Recipes live in one SQLite file, `recipebase.db`, in the app's data folder:
+
+- macOS: `~/Library/Application Support/recipebase/`
+- Windows: `%APPDATA%\recipebase\`
+
+Before a new version changes the database layout, the app saves a backup copy next to it
+(`recipebase.db.v<old version>-<date>.bak`). The database uses Node's built-in `node:sqlite`
+module, so there are no native modules to rebuild.
 
 ## Offline by design
 

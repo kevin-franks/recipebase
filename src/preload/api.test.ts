@@ -8,4 +8,21 @@ describe('createApi', () => {
     await expect(createApi(invoke).getAppInfo()).resolves.toEqual(info)
     expect(invoke).toHaveBeenCalledWith(IpcChannels.getAppInfo)
   })
+
+  it('sends each recipe call to its own channel with its arguments', async () => {
+    const invoke = vi.fn().mockResolvedValue('ok')
+    const { recipes } = createApi(invoke)
+    await recipes.list()
+    await recipes.get(1)
+    await recipes.create({ title: 'Soup' })
+    await recipes.update(1, { title: 'Stew' })
+    await expect(recipes.delete(1)).resolves.toBe('ok')
+    expect(invoke.mock.calls).toEqual([
+      [IpcChannels.listRecipes],
+      [IpcChannels.getRecipe, 1],
+      [IpcChannels.createRecipe, { title: 'Soup' }],
+      [IpcChannels.updateRecipe, 1, { title: 'Stew' }],
+      [IpcChannels.deleteRecipe, 1]
+    ])
+  })
 })

@@ -1,13 +1,17 @@
 import type { App, BrowserWindow, IpcMain, Session } from 'electron'
 import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 import { IpcChannels, type AppInfo } from '@shared/ipc'
+import { openAppDatabase } from './db/connection'
 import { isAllowedUrl } from './network-policy'
+import { registerRecipeHandlers } from './recipes/ipc'
+import { createRecipeRepository } from './recipes/repository'
 import { loadRenderer, mainWindowOptions } from './window'
 
 export interface MainDeps {
-  app: Pick<App, 'whenReady' | 'on' | 'quit' | 'getName' | 'getVersion' | 'setPath'>
+  app: Pick<App, 'whenReady' | 'on' | 'quit' | 'getName' | 'getVersion' | 'setPath' | 'getPath'>
   ipcMain: Pick<IpcMain, 'handle'>
-  getSession: () => Pick<Session, 'webRequest'>
+  getSession: () => Pick<Session, 'webRequest' | 'setSpellCheckerEnabled'>
   createWindow: (options: ReturnType<typeof mainWindowOptions>) => BrowserWindow
   getAllWindows: () => unknown[]
   platform: NodeJS.Platform
@@ -23,7 +27,10 @@ export function getAppInfo(deps: Pick<MainDeps, 'app' | 'platform'>): AppInfo {
 
 /** Cancels every request that would leave the computer. */
 export function installNetworkGuard(deps: Pick<MainDeps, 'getSession' | 'devServerUrl'>): void {
-  deps.getSession().webRequest.onBeforeRequest((details, callback) => {
+  const session = deps.getSession()
+  // Chromium downloads spellchecker dictionaries from Google outside of webRequest, so turn it off.
+  session.setSpellCheckerEnabled(false)
+  session.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !isAllowedUrl(details.url, deps.devServerUrl) })
   })
 }
@@ -37,7 +44,9 @@ export function openMainWindow(deps: MainDeps): BrowserWindow {
   return window
 }
 
-export async function startApp(deps: MainDeps): Promise<void> {
+export const DATABASE_FILE = 'recipebase.db'
+
+export async function startApp(deps: MainDeps): Promise<DatabaseSync> {
   if (deps.userDataDir) deps.app.setPath('userData', deps.userDataDir)
 
   deps.app.on('window-all-closed', () => {
@@ -47,10 +56,17 @@ export async function startApp(deps: MainDeps): Promise<void> {
   await deps.app.whenReady()
 
   installNetworkGuard(deps)
+
+  const db = openAppDatabase(join(deps.app.getPath('userData'), DATABASE_FILE))
+  deps.app.on('will-quit', () => db.close())
+
   deps.ipcMain.handle(IpcChannels.getAppInfo, () => getAppInfo(deps))
+  registerRecipeHandlers(deps.ipcMain, createRecipeRepository(db))
   openMainWindow(deps)
 
   deps.app.on('activate', () => {
     if (deps.getAllWindows().length === 0) openMainWindow(deps)
   })
+
+  return db
 }

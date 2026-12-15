@@ -1,6 +1,13 @@
+import type { Recipe, RecipeInput, RecipeSummary } from './recipe'
+
 /** IPC channel names shared by the main process and the preload bridge. */
 export const IpcChannels = {
-  getAppInfo: 'app:get-info'
+  getAppInfo: 'app:get-info',
+  listRecipes: 'recipes:list',
+  getRecipe: 'recipes:get',
+  createRecipe: 'recipes:create',
+  updateRecipe: 'recipes:update',
+  deleteRecipe: 'recipes:delete'
 } as const
 
 export interface AppInfo {
@@ -12,4 +19,11 @@ export interface AppInfo {
 /** The API the preload script exposes to the renderer as `window.api`. */
 export interface RecipeBaseApi {
   getAppInfo(): Promise<AppInfo>
+  recipes: {
+    list(): Promise<RecipeSummary[]>
+    get(id: number): Promise<Recipe | null>
+    create(input: RecipeInput): Promise<Recipe>
+    update(id: number, input: RecipeInput): Promise<Recipe>
+    delete(id: number): Promise<boolean>
+  }
 }

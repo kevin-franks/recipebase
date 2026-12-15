@@ -5,19 +5,11 @@ import { mockMatchMedia } from './test/setup'
 import { axeViolations } from './test/axe'
 import { THEME_STORAGE_KEY } from './lib/theme'
 
-beforeEach(() => {
-  window.api = {
-    getAppInfo: vi
-      .fn()
-      .mockResolvedValue({ name: 'RecipeBase', version: '0.1.0', platform: 'darwin' })
-  }
-})
-
 describe('App', () => {
-  it('opens on the recipes page with an empty state', () => {
+  it('opens on the recipes page with an empty state', async () => {
     render(<App />)
     expect(screen.getByRole('heading', { level: 1, name: 'Recipes' })).toBeInTheDocument()
-    expect(screen.getByText('No recipes yet')).toBeInTheDocument()
+    expect(await screen.findByText('No recipes yet')).toBeInTheDocument()
   })
 
   it('navigates between every page', async () => {
@@ -29,7 +21,7 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
     expect(await screen.findByTestId('app-version')).toHaveTextContent('0.1.0')
     await userEvent.click(screen.getByRole('button', { name: 'Recipes' }))
-    expect(screen.getByText('No recipes yet')).toBeInTheDocument()
+    expect(await screen.findByText('No recipes yet')).toBeInTheDocument()
   })
 
   it('follows the OS theme by default and reacts when it changes', () => {
@@ -53,6 +45,7 @@ describe('App', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = render(<App />)
+    await screen.findByText('No recipes yet')
     expect(await axeViolations(container)).toEqual([])
   })
 })

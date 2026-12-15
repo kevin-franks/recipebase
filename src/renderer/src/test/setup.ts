@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
+import { createFakeApi } from './fake-api'
 
 export function mockMatchMedia(matches = false) {
   const listeners = new Set<(event: MediaQueryListEvent) => void>()
@@ -23,6 +24,10 @@ export function mockMatchMedia(matches = false) {
 }
 
 mockMatchMedia()
+
+beforeEach(() => {
+  createFakeApi()
+})
 
 afterEach(() => {
   cleanup()

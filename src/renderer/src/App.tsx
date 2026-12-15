@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { NAV_ITEMS, type PageId } from './components/navigation'
 import { useTheme } from './hooks/useTheme'
-import { RecipesPage, SearchPage, ShoppingPage } from './pages/Pages'
+import { SearchPage, ShoppingPage } from './pages/Pages'
+import { RecipesPage } from './pages/recipes/RecipesPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 const PAGES: Record<PageId, () => React.JSX.Element> = {
