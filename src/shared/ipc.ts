@@ -1,4 +1,4 @@
-import type { Recipe, RecipeInput, RecipeSummary } from './recipe'
+import type { Recipe, RecipeInput, RecipeSearch, RecipeSummary, TagCount } from './recipe'
 
 /** IPC channel names shared by the main process and the preload bridge. */
 export const IpcChannels = {
@@ -7,7 +7,9 @@ export const IpcChannels = {
   getRecipe: 'recipes:get',
   createRecipe: 'recipes:create',
   updateRecipe: 'recipes:update',
-  deleteRecipe: 'recipes:delete'
+  deleteRecipe: 'recipes:delete',
+  searchRecipes: 'recipes:search',
+  listTags: 'tags:list'
 } as const
 
 export interface AppInfo {
@@ -25,5 +27,9 @@ export interface RecipeBaseApi {
     create(input: RecipeInput): Promise<Recipe>
     update(id: number, input: RecipeInput): Promise<Recipe>
     delete(id: number): Promise<boolean>
+    search(query: RecipeSearch): Promise<RecipeSummary[]>
+  }
+  tags: {
+    list(): Promise<TagCount[]>
   }
 }

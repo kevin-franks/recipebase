@@ -18,6 +18,22 @@ export const IngredientInputSchema = z.object({
   note: optionalText(200)
 })
 
+/** Tags are stored lowercase with single spaces, so "Quick  Dinner" and "quick dinner" match. */
+export function normalizeTag(tag: string): string {
+  return tag.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+export const TagSchema = z
+  .string()
+  .transform(normalizeTag)
+  .pipe(z.string().min(1, 'Tag cannot be empty').max(40, 'Tags can be up to 40 characters'))
+
+const TagListSchema = z
+  .array(TagSchema)
+  .max(30, 'A recipe can have up to 30 tags')
+  .transform((tags) => [...new Set(tags)])
+  .default([])
+
 export const RecipeInputSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(200),
   description: optionalText(2_000),
@@ -26,7 +42,8 @@ export const RecipeInputSchema = z.object({
   cookMinutes: optionalCount(10_000),
   instructions: optionalText(50_000),
   source: optionalText(500),
-  ingredients: z.array(IngredientInputSchema).max(200).default([])
+  ingredients: z.array(IngredientInputSchema).max(200).default([]),
+  tags: TagListSchema
 })
 
 export const RecipeIdSchema = z.number().int().positive()
@@ -46,9 +63,23 @@ export interface Recipe extends Omit<ValidRecipeInput, 'ingredients'> {
 export interface RecipeSummary {
   id: number
   title: string
+  tags: string[]
   description: string | null
   servings: number | null
   totalMinutes: number | null
   ingredientCount: number
   updatedAt: string
+}
+
+export const RecipeSearchSchema = z.object({
+  text: z.string().max(200).default(''),
+  tags: z.array(TagSchema).max(30).default([]),
+  match: z.enum(['all', 'any']).default('all')
+})
+
+export type RecipeSearch = z.input<typeof RecipeSearchSchema>
+
+export interface TagCount {
+  name: string
+  count: number
 }

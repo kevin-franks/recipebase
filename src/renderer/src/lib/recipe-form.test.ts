@@ -10,6 +10,7 @@ const recipe: Recipe = {
   cookMinutes: 15,
   instructions: 'Mix and cook.',
   source: null,
+  tags: ['breakfast', 'quick'],
   ingredients: [
     { id: 1, quantity: 1.5, unit: 'cup', name: 'flour', note: null },
     { id: 2, quantity: null, unit: null, name: 'salt', note: 'a pinch' }

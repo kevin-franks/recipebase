@@ -45,6 +45,7 @@ describe('recipe repository', () => {
       { quantity: null, unit: null, name: 'salt', note: null }
     ])
     expect(recipe.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    expect(recipe.tags).toEqual([])
   })
 
   it('gets a recipe by id and returns null when missing', () => {

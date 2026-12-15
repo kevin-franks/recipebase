@@ -5,12 +5,14 @@ import { formatQuantity } from '@shared/quantity'
 import { Button } from '@renderer/components/ui/button'
 import { ConfirmDialog } from '@renderer/components/ui/dialog'
 import { formatMinutes } from '@renderer/lib/format'
+import { TagChips } from '@renderer/components/TagChips'
 
 interface RecipeDetailProps {
   id: number
   onBack: () => void
   onEdit: (recipe: Recipe) => void
   onDeleted: () => void
+  onTagSelect?: (tag: string) => void
 }
 
 type State =
@@ -19,7 +21,7 @@ type State =
   | { status: 'error' }
   | { status: 'ready'; recipe: Recipe }
 
-export function RecipeDetail({ id, onBack, onEdit, onDeleted }: RecipeDetailProps) {
+export function RecipeDetail({ id, onBack, onEdit, onDeleted, onTagSelect }: RecipeDetailProps) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [confirming, setConfirming] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
@@ -96,6 +98,7 @@ export function RecipeDetail({ id, onBack, onEdit, onDeleted }: RecipeDetailProp
         <h2 className="text-3xl font-semibold tracking-tight">{recipe.title}</h2>
         {meta.length > 0 && <p className="text-sm text-muted-foreground">{meta.join(' · ')}</p>}
         {recipe.description && <p className="text-base">{recipe.description}</p>}
+        <TagChips tags={recipe.tags} onSelect={onTagSelect} className="pt-1" />
       </header>
 
       <section

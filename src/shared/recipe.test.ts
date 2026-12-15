@@ -1,4 +1,4 @@
-import { RecipeIdSchema, RecipeInputSchema } from './recipe'
+import { normalizeTag, RecipeIdSchema, RecipeInputSchema, RecipeSearchSchema } from './recipe'
 
 describe('RecipeInputSchema', () => {
   it('fills defaults and turns blank text into null', () => {
@@ -10,7 +10,8 @@ describe('RecipeInputSchema', () => {
       cookMinutes: null,
       instructions: null,
       source: 'Mum',
-      ingredients: []
+      ingredients: [],
+      tags: []
     })
   })
 
@@ -29,5 +30,32 @@ describe('RecipeIdSchema', () => {
     expect(RecipeIdSchema.safeParse(1).success).toBe(true)
     expect(RecipeIdSchema.safeParse(0).success).toBe(false)
     expect(RecipeIdSchema.safeParse('1').success).toBe(false)
+  })
+})
+
+describe('tags', () => {
+  it('normalizes case and spacing', () => {
+    expect(normalizeTag('  Quick   Dinner ')).toBe('quick dinner')
+  })
+
+  it("cleans, de-duplicates and limits a recipe's tags", () => {
+    expect(
+      RecipeInputSchema.parse({ title: 'x', tags: ['Vegan', 'vegan ', 'Quick'] }).tags
+    ).toEqual(['vegan', 'quick'])
+    expect(RecipeInputSchema.safeParse({ title: 'x', tags: ['  '] }).success).toBe(false)
+    expect(RecipeInputSchema.safeParse({ title: 'x', tags: ['x'.repeat(41)] }).success).toBe(false)
+    const many = Array.from({ length: 31 }, (_, i) => `tag ${i}`)
+    expect(RecipeInputSchema.safeParse({ title: 'x', tags: many }).success).toBe(false)
+  })
+})
+
+describe('RecipeSearchSchema', () => {
+  it('defaults to everything, matching all tags', () => {
+    expect(RecipeSearchSchema.parse({})).toEqual({ text: '', tags: [], match: 'all' })
+  })
+
+  it('normalizes tags and rejects unknown match modes', () => {
+    expect(RecipeSearchSchema.parse({ tags: ['Vegan'] }).tags).toEqual(['vegan'])
+    expect(RecipeSearchSchema.safeParse({ match: 'some' }).success).toBe(false)
   })
 })

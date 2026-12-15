@@ -24,6 +24,7 @@ describe('RecipesPage', () => {
     await user.type(screen.getByLabelText('Ingredient 2 note'), 'a pinch')
     await user.type(screen.getByLabelText('Instructions'), 'Mix and cook.')
     await user.type(screen.getByLabelText('Source'), 'Grandma')
+    await user.type(screen.getByRole('combobox', { name: 'Tags' }), 'Breakfast{Enter}weekend,')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Pancakes' })).toBeInTheDocument()
@@ -35,6 +36,11 @@ describe('RecipesPage', () => {
     expect(screen.getByText('Mix and cook.')).toBeInTheDocument()
     expect(screen.getByText('Fluffy and quick')).toBeInTheDocument()
     expect(screen.getByText('Source: Grandma')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('list', { name: 'Tags' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['breakfast', 'weekend'])
     expect(api.recipes.create).toHaveBeenCalledTimes(1)
   })
 
@@ -47,7 +53,7 @@ describe('RecipesPage', () => {
         prepMinutes: 5,
         ingredients: [{ name: 'water' }]
       },
-      { title: 'Bread', ingredients: [{ name: 'flour' }, { name: 'yeast' }] }
+      { title: 'Bread', ingredients: [{ name: 'flour' }, { name: 'yeast' }], tags: ['baking'] }
     ])
     render(<RecipesPage />)
     const list = within(await screen.findByRole('list', { name: 'Recipes' }))
@@ -61,6 +67,7 @@ describe('RecipesPage', () => {
     expect(list.getByText('Serves 2')).toBeInTheDocument()
     expect(list.getByText('1 ingredient')).toBeInTheDocument()
     expect(list.getByText('2 ingredients')).toBeInTheDocument()
+    expect(list.getByText('baking')).toBeInTheDocument()
 
     await user.click(list.getByRole('button', { name: /Soup/ }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Soup' })).toBeInTheDocument()
@@ -74,8 +81,23 @@ describe('RecipesPage', () => {
     expect(await screen.findByText('1 recipe')).toBeInTheDocument()
   })
 
-  it('edits a recipe, replacing and removing ingredients', async () => {
-    createFakeApi([{ title: 'Soup', ingredients: [{ name: 'water' }, { name: 'salt' }] }])
+  it('opens straight to a recipe when given one', async () => {
+    createFakeApi([{ title: 'Soup', tags: ['vegan'] }])
+    const onTagSelect = vi.fn()
+    render(<RecipesPage initialRecipeId={1} onTagSelect={onTagSelect} />)
+    await user.click(await screen.findByRole('button', { name: 'Show recipes tagged vegan' }))
+    expect(onTagSelect).toHaveBeenCalledWith('vegan')
+  })
+
+  it('edits a recipe, replacing and removing ingredients and tags', async () => {
+    createFakeApi([
+      {
+        title: 'Soup',
+        ingredients: [{ name: 'water' }, { name: 'salt' }],
+        tags: ['dinner', 'soup']
+      },
+      { title: 'Stew', tags: ['winter'] }
+    ])
     render(<RecipesPage />)
     await user.click(await screen.findByRole('button', { name: /Soup/ }))
     await user.click(await screen.findByRole('button', { name: 'Edit' }))
@@ -84,6 +106,9 @@ describe('RecipesPage', () => {
     await user.clear(screen.getByLabelText('Title'))
     await user.type(screen.getByLabelText('Title'), 'Tomato soup')
     await user.click(screen.getByRole('button', { name: 'Remove ingredient 2' }))
+    await user.click(screen.getByRole('button', { name: 'Remove tag dinner' }))
+    await user.type(screen.getByRole('combobox', { name: 'Tags' }), 'win')
+    await user.click(await screen.findByRole('option', { name: 'winter' }))
     await user.clear(screen.getByLabelText('Ingredient 1 name'))
     await user.type(screen.getByLabelText('Ingredient 1 name'), 'tomatoes')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
@@ -94,6 +119,8 @@ describe('RecipesPage', () => {
     const ingredients = within(screen.getByRole('region', { name: 'Ingredients' }))
     expect(ingredients.getAllByRole('listitem')).toHaveLength(1)
     expect(ingredients.getByText('tomatoes')).toBeInTheDocument()
+    const tags = within(screen.getByRole('list', { name: 'Tags' }))
+    expect(tags.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['soup', 'winter'])
   })
 
   it('cancelling an edit returns to the recipe; cancelling a new recipe returns to the list', async () => {

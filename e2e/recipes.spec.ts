@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { launchApp, makeUserDataDir } from './launch'
+import { launchApp, makeUserDataDir, remoteRequests } from './launch'
 
 test('recipes are saved on this computer and survive a restart', async () => {
   const userData = makeUserDataDir()
@@ -27,7 +27,7 @@ test('recipes are saved on this computer and survive a restart', async () => {
     await app.close()
 
     // Second run: the recipe is still there, and can be edited.
-    ;({ app, page } = await launchApp(userData.dir))
+    ;({ app, page } = await launchApp(userData.dir, 1))
     await expect(page.getByText('1 recipe')).toBeVisible()
     await page.getByRole('button', { name: /Weeknight chili/ }).click()
     const ingredients = page.getByRole('region', { name: 'Ingredients' })
@@ -44,7 +44,7 @@ test('recipes are saved on this computer and survive a restart', async () => {
     await app.close()
 
     // Third run: the edit was saved; delete the recipe.
-    ;({ app, page } = await launchApp(userData.dir))
+    ;({ app, page } = await launchApp(userData.dir, 2))
     await page.getByRole('button', { name: /Turkey chili/ }).click()
     await expect(page.getByText('ground turkey')).toBeVisible()
     await page.getByRole('button', { name: 'Delete' }).click()
@@ -53,9 +53,12 @@ test('recipes are saved on this computer and survive a restart', async () => {
     await app.close()
 
     // Fourth run: the deletion stuck.
-    ;({ app, page } = await launchApp(userData.dir))
+    ;({ app, page } = await launchApp(userData.dir, 3))
     await expect(page.getByText('No recipes yet')).toBeVisible()
     await app.close()
+
+    // Typing in forms must not trigger downloads, such as spellchecker dictionaries.
+    expect(remoteRequests(userData.dir, [0, 1, 2, 3])).toEqual([])
   } finally {
     userData.cleanup()
   }

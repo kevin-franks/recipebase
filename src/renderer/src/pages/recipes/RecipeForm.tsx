@@ -1,8 +1,9 @@
 import { Plus, X } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import type { Recipe } from '@shared/recipe'
 import { Button } from '@renderer/components/ui/button'
 import { Input, Label, Textarea } from '@renderer/components/ui/input'
+import { TagInput } from '@renderer/components/TagInput'
 import {
   emptyIngredient,
   fromFormValues,
@@ -19,14 +20,27 @@ interface RecipeFormProps {
   onCancel: () => void
 }
 
-type TextField = Exclude<keyof RecipeFormValues, 'ingredients'>
+type TextField = Exclude<keyof RecipeFormValues, 'ingredients' | 'tags'>
 
 export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
   const [values, setValues] = useState(() => toFormValues(recipe))
   const [errors, setErrors] = useState<RecipeFormErrors>({})
   const [saveFailed, setSaveFailed] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([])
   const id = useId()
+
+  useEffect(() => {
+    let active = true
+    window.api.tags
+      .list()
+      .then((tags) => active && setTagSuggestions(tags.map((t) => t.name)))
+      // Suggestions are a convenience; the form works without them.
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   const set = (field: TextField, value: string) => setValues((v) => ({ ...v, [field]: value }))
   const setIngredient = (key: string, field: keyof IngredientFields, value: string) =>
@@ -108,6 +122,27 @@ export function RecipeForm({ recipe, onSaved, onCancel }: RecipeFormProps) {
           value={values.description}
           onChange={(e) => set('description', e.target.value)}
         />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-tags`}>Tags</Label>
+        <TagInput
+          id={`${id}-tags`}
+          value={values.tags}
+          onChange={(tags) => setValues((v) => ({ ...v, tags }))}
+          suggestions={tagSuggestions}
+          invalid={Boolean(errors.tags)}
+          describedBy={errors.tags ? `${id}-tags-error` : `${id}-tags-hint`}
+        />
+        {errors.tags ? (
+          <p id={`${id}-tags-error`} className="text-xs text-red-600">
+            {errors.tags}
+          </p>
+        ) : (
+          <p id={`${id}-tags-hint`} className="text-xs text-muted-foreground">
+            Press Enter or comma to add a tag.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-3 gap-4">

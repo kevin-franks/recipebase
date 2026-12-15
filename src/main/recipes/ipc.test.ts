@@ -14,7 +14,9 @@ function setup() {
     get: vi.fn(() => null),
     create: vi.fn(),
     update: vi.fn(),
-    delete: vi.fn(() => true)
+    delete: vi.fn(() => true),
+    search: vi.fn(() => []),
+    listTags: vi.fn(() => [])
   }
   registerRecipeHandlers(ipcMain, repo)
   const call = (channel: string, ...args: unknown[]) => handlers[channel]!({}, ...args)
@@ -29,6 +31,10 @@ describe('recipe IPC handlers', () => {
     call(IpcChannels.createRecipe, { title: 'Soup' })
     call(IpcChannels.updateRecipe, 3, { title: 'Stew' })
     expect(call(IpcChannels.deleteRecipe, 3)).toBe(true)
+    call(IpcChannels.searchRecipes, { text: 'soup', tags: ['Vegan'] })
+    call(IpcChannels.listTags)
+    expect(repo.search).toHaveBeenCalledWith({ text: 'soup', tags: ['vegan'], match: 'all' })
+    expect(repo.listTags).toHaveBeenCalled()
     expect(repo.list).toHaveBeenCalled()
     expect(repo.get).toHaveBeenCalledWith(3)
     expect(repo.create).toHaveBeenCalledWith(
@@ -45,7 +51,9 @@ describe('recipe IPC handlers', () => {
     [IpcChannels.createRecipe, [{ title: '' }]],
     [IpcChannels.createRecipe, ['not an object']],
     [IpcChannels.updateRecipe, [0, { title: 'x' }]],
-    [IpcChannels.updateRecipe, [1, { title: 'x', servings: 'four' }]]
+    [IpcChannels.updateRecipe, [1, { title: 'x', servings: 'four' }]],
+    [IpcChannels.searchRecipes, [{ match: 'some' }]],
+    [IpcChannels.searchRecipes, ['soup']]
   ])('rejects bad arguments on %s', (channel, args) => {
     const { repo, call } = setup()
     expect(() => call(channel, ...args)).toThrow()
@@ -53,5 +61,6 @@ describe('recipe IPC handlers', () => {
     expect(repo.create).not.toHaveBeenCalled()
     expect(repo.update).not.toHaveBeenCalled()
     expect(repo.delete).not.toHaveBeenCalled()
+    expect(repo.search).not.toHaveBeenCalled()
   })
 })

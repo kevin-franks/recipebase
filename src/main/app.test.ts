@@ -175,6 +175,15 @@ describe('startApp', () => {
     expect(db.isOpen).toBe(false)
   })
 
+  it('turns the spellchecker off in every new session', async () => {
+    const ctx = makeDeps()
+    await startApp(ctx.deps)
+    const session = { setSpellCheckerEnabled: vi.fn(), setSpellCheckerLanguages: vi.fn() }
+    ;(ctx.appHandlers['session-created'] as unknown as (s: typeof session) => void)(session)
+    expect(session.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
+    expect(session.setSpellCheckerLanguages).toHaveBeenCalledWith([])
+  })
+
   it('uses the default app data folder unless told otherwise', async () => {
     const ctx = makeDeps()
     await startApp(ctx.deps)

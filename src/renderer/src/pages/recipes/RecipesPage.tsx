@@ -10,8 +10,16 @@ type View =
   | { mode: 'new' }
   | { mode: 'edit'; recipe: Recipe }
 
-export function RecipesPage() {
-  const [view, setView] = useState<View>({ mode: 'list' })
+interface RecipesPageProps {
+  /** Opens straight to this recipe, for example when chosen from search results. */
+  initialRecipeId?: number
+  onTagSelect?: (tag: string) => void
+}
+
+export function RecipesPage({ initialRecipeId, onTagSelect }: RecipesPageProps = {}) {
+  const [view, setView] = useState<View>(
+    initialRecipeId ? { mode: 'detail', id: initialRecipeId } : { mode: 'list' }
+  )
   const toList = () => setView({ mode: 'list' })
   const toDetail = (id: number) => setView({ mode: 'detail', id })
 
@@ -25,6 +33,7 @@ export function RecipesPage() {
           onBack={toList}
           onEdit={(recipe) => setView({ mode: 'edit', recipe })}
           onDeleted={toList}
+          onTagSelect={onTagSelect}
         />
       )
     case 'new':

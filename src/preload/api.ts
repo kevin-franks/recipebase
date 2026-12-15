@@ -11,7 +11,11 @@ export function createApi(invoke: Invoke): RecipeBaseApi {
       get: (id) => call(IpcChannels.getRecipe, id),
       create: (input) => call(IpcChannels.createRecipe, input),
       update: (id, input) => call(IpcChannels.updateRecipe, id, input),
-      delete: (id) => call(IpcChannels.deleteRecipe, id)
+      delete: (id) => call(IpcChannels.deleteRecipe, id),
+      search: (query) => call(IpcChannels.searchRecipes, query)
+    },
+    tags: {
+      list: () => call(IpcChannels.listTags)
     }
   }
 }

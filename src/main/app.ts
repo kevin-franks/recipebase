@@ -49,6 +49,13 @@ export const DATABASE_FILE = 'recipebase.db'
 export async function startApp(deps: MainDeps): Promise<DatabaseSync> {
   if (deps.userDataDir) deps.app.setPath('userData', deps.userDataDir)
 
+  // Turn the spellchecker off as soon as each session exists. On Windows and Linux, Chromium
+  // otherwise downloads dictionaries from Google for every language in the list.
+  deps.app.on('session-created', (session) => {
+    session.setSpellCheckerEnabled(false)
+    session.setSpellCheckerLanguages([])
+  })
+
   deps.app.on('window-all-closed', () => {
     if (deps.platform !== 'darwin') deps.app.quit()
   })

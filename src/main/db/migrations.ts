@@ -41,6 +41,41 @@ export const MIGRATIONS: readonly Migration[] = [
         value TEXT NOT NULL
       );
     `
+  },
+  {
+    version: 2,
+    name: 'tags and full-text search',
+    sql: `
+      CREATE TABLE tags (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE
+      );
+
+      CREATE TABLE recipe_tags (
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+        PRIMARY KEY (recipe_id, tag_id)
+      ) WITHOUT ROWID;
+
+      CREATE INDEX recipe_tags_tag ON recipe_tags(tag_id, recipe_id);
+
+      -- One search row per recipe (rowid = recipe id). The repository refreshes it on every save.
+      CREATE VIRTUAL TABLE recipes_fts USING fts5(
+        title, description, ingredients, tags,
+        tokenize = 'unicode61 remove_diacritics 2',
+        prefix = '2 3'
+      );
+
+      CREATE TRIGGER recipes_fts_delete AFTER DELETE ON recipes BEGIN
+        DELETE FROM recipes_fts WHERE rowid = OLD.id;
+      END;
+
+      INSERT INTO recipes_fts (rowid, title, description, ingredients, tags)
+      SELECT r.id, r.title, coalesce(r.description, ''),
+             coalesce((SELECT group_concat(i.name, ' ') FROM ingredients i WHERE i.recipe_id = r.id), ''),
+             ''
+      FROM recipes r;
+    `
   }
 ]
 

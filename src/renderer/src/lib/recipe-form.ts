@@ -17,6 +17,7 @@ export interface RecipeFormValues {
   cookMinutes: string
   instructions: string
   source: string
+  tags: string[]
   ingredients: IngredientFields[]
 }
 
@@ -38,6 +39,7 @@ export function toFormValues(recipe: Recipe | null): RecipeFormValues {
     cookMinutes: text(recipe?.cookMinutes ?? null),
     instructions: text(recipe?.instructions ?? null),
     source: text(recipe?.source ?? null),
+    tags: recipe?.tags ?? [],
     ingredients: recipe?.ingredients.length
       ? recipe.ingredients.map((i) => ({
           ...emptyIngredient(),
@@ -92,13 +94,15 @@ export function fromFormValues(
     cookMinutes: wholeNumber(values.cookMinutes, 'cookMinutes', errors),
     instructions: values.instructions,
     source: values.source,
+    tags: values.tags,
     ingredients
   }
 
   const parsed = RecipeInputSchema.safeParse(input)
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
-      const path = issue.path.join('.')
+      // Tag errors are shown once for the whole field, whichever tag caused them.
+      const path = issue.path[0] === 'tags' ? 'tags' : issue.path.join('.')
       errors[path] ??= issue.message
     }
   }
