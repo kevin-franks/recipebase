@@ -12,6 +12,9 @@ npm install
 npm run dev        # start the app with hot reload
 ```
 
+If `npm run dev` says Electron failed to install, your npm version is holding back install scripts.
+Run `node node_modules/electron/install.js` once to download the Electron binary.
+
 ## Scripts
 
 | Command                 | What it does                                        |
