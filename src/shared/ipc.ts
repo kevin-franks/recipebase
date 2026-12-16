@@ -6,6 +6,7 @@ import type {
   RecipeSummary,
   TagCount
 } from './recipe'
+import type { AppSettings, SettingsUpdate } from './settings'
 import type {
   ListRecipeInput,
   ShoppingList,
@@ -33,7 +34,9 @@ export const IpcChannels = {
   setListItemChecked: 'shopping:set-checked',
   deleteListItem: 'shopping:delete-item',
   clearCheckedItems: 'shopping:clear-checked',
-  copyText: 'clipboard:write-text'
+  copyText: 'clipboard:write-text',
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update'
 } as const
 
 export interface AppInfo {
@@ -67,6 +70,10 @@ export interface RecipeBaseApi {
     setChecked(itemId: number, checked: boolean): Promise<ShoppingList>
     deleteItem(itemId: number): Promise<ShoppingList>
     clearChecked(id: number): Promise<ShoppingList>
+  }
+  settings: {
+    get(): Promise<AppSettings>
+    update(changes: SettingsUpdate): Promise<AppSettings>
   }
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>

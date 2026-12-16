@@ -1,47 +1,53 @@
+import { z } from 'zod'
 import { formatQuantity } from './quantity'
 
-/** Units that convert into each other. US and metric are kept apart, so lists use your units. */
-export type Measure = 'us-volume' | 'metric-volume' | 'us-weight' | 'metric-weight'
+export const UnitSystemSchema = z.enum(['us', 'metric'])
+
+/** US cups and ounces (the default), or metric millilitres and grams. */
+export type UnitSystem = z.infer<typeof UnitSystemSchema>
+
+/** What a unit measures. Units of one kind convert into each other. */
+export type Kind = 'volume' | 'weight'
 
 interface KnownUnit {
   /** The short name lists show, such as "tbsp". */
   unit: string
-  measure: Measure
-  /** How many of the measure's smallest unit (tsp, ml, oz or g) this unit holds. */
+  kind: Kind
+  system: UnitSystem
+  /** How many millilitres (volume) or grams (weight) this unit holds. */
   size: number
 }
 
-const MEASURED: [KnownUnit, string[]][] = [
-  [{ unit: 'tsp', measure: 'us-volume', size: 1 }, ['tsp', 'tsps', 'teaspoon', 'teaspoons', 't']],
+// Kitchen sizes: 1 tsp is 5 ml and 1 cup 240 ml, the way cookbooks convert, so amounts stay round.
+const OUNCE = 28.349523125
+const POUND = 453.59237
+
+const MEASURED: [Omit<KnownUnit, 'kind' | 'system'>, Kind, UnitSystem, string[]][] = [
+  [{ unit: 'tsp', size: 5 }, 'volume', 'us', ['tsp', 'tsps', 'teaspoon', 'teaspoons', 't']],
   [
-    { unit: 'tbsp', measure: 'us-volume', size: 3 },
+    { unit: 'tbsp', size: 15 },
+    'volume',
+    'us',
     ['tbsp', 'tbsps', 'tbs', 'tbl', 'tablespoon', 'tablespoons', 'T']
   ],
+  [{ unit: 'fl oz', size: 30 }, 'volume', 'us', ['fl oz', 'fl. oz', 'fluid ounce', 'fluid ounces']],
+  [{ unit: 'cup', size: 240 }, 'volume', 'us', ['cup', 'cups', 'c']],
+  [{ unit: 'pint', size: 480 }, 'volume', 'us', ['pint', 'pints', 'pt', 'pts']],
+  [{ unit: 'quart', size: 960 }, 'volume', 'us', ['quart', 'quarts', 'qt', 'qts']],
+  [{ unit: 'gallon', size: 3840 }, 'volume', 'us', ['gallon', 'gallons', 'gal']],
   [
-    { unit: 'fl oz', measure: 'us-volume', size: 6 },
-    ['fl oz', 'fl. oz', 'fluid ounce', 'fluid ounces']
-  ],
-  [{ unit: 'cup', measure: 'us-volume', size: 48 }, ['cup', 'cups', 'c']],
-  [{ unit: 'pint', measure: 'us-volume', size: 96 }, ['pint', 'pints', 'pt', 'pts']],
-  [{ unit: 'quart', measure: 'us-volume', size: 192 }, ['quart', 'quarts', 'qt', 'qts']],
-  [{ unit: 'gallon', measure: 'us-volume', size: 768 }, ['gallon', 'gallons', 'gal']],
-  [
-    { unit: 'ml', measure: 'metric-volume', size: 1 },
+    { unit: 'ml', size: 1 },
+    'volume',
+    'metric',
     ['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres']
   ],
-  [{ unit: 'cl', measure: 'metric-volume', size: 10 }, ['cl', 'centiliter', 'centiliters']],
-  [{ unit: 'dl', measure: 'metric-volume', size: 100 }, ['dl', 'deciliter', 'deciliters']],
-  [
-    { unit: 'l', measure: 'metric-volume', size: 1000 },
-    ['l', 'liter', 'liters', 'litre', 'litres']
-  ],
-  [{ unit: 'oz', measure: 'us-weight', size: 1 }, ['oz', 'ounce', 'ounces']],
-  [{ unit: 'lb', measure: 'us-weight', size: 16 }, ['lb', 'lbs', 'pound', 'pounds']],
-  [
-    { unit: 'g', measure: 'metric-weight', size: 1 },
-    ['g', 'gr', 'gram', 'grams', 'gramme', 'grammes']
-  ],
-  [{ unit: 'kg', measure: 'metric-weight', size: 1000 }, ['kg', 'kgs', 'kilogram', 'kilograms']]
+  [{ unit: 'cl', size: 10 }, 'volume', 'metric', ['cl', 'centiliter', 'centiliters']],
+  [{ unit: 'dl', size: 100 }, 'volume', 'metric', ['dl', 'deciliter', 'deciliters']],
+  [{ unit: 'l', size: 1000 }, 'volume', 'metric', ['l', 'liter', 'liters', 'litre', 'litres']],
+  [{ unit: 'oz', size: OUNCE }, 'weight', 'us', ['oz', 'ounce', 'ounces']],
+  [{ unit: 'lb', size: POUND }, 'weight', 'us', ['lb', 'lbs', 'pound', 'pounds']],
+  [{ unit: 'g', size: 1 }, 'weight', 'metric', ['g', 'gr', 'gram', 'grams', 'gramme', 'grammes']],
+  [{ unit: 'kg', size: 1000 }, 'weight', 'metric', ['kg', 'kgs', 'kilogram', 'kilograms']]
 ]
 
 /** Countable units people use in recipes; they merge by name but don't convert. */
@@ -68,8 +74,8 @@ const COUNTED = [
 ]
 
 const BY_ALIAS = new Map<string, KnownUnit>()
-for (const [unit, aliases] of MEASURED) {
-  for (const alias of aliases) BY_ALIAS.set(alias, unit)
+for (const [unit, kind, system, aliases] of MEASURED) {
+  for (const alias of aliases) BY_ALIAS.set(alias, { ...unit, kind, system })
 }
 
 function cleanUnit(unit: string): string {
@@ -86,7 +92,7 @@ export function measuredUnit(unit: string): KnownUnit | null {
 export function unitKey(unit: string | null): string {
   if (unit === null || unit.trim() === '') return ''
   const measured = measuredUnit(unit)
-  if (measured) return measured.measure
+  if (measured) return measured.kind
   return singular(cleanUnit(unit).toLowerCase())
 }
 
@@ -122,24 +128,28 @@ export function singular(word: string): string {
   return word
 }
 
-const CHOICES: Record<Measure, { unit: string; size: number; min: number }[]> = {
-  'us-volume': [
-    { unit: 'cup', size: 48, min: 1 / 4 },
-    { unit: 'tbsp', size: 3, min: 1 },
-    { unit: 'tsp', size: 1, min: 0 }
-  ],
-  'us-weight': [
-    { unit: 'lb', size: 16, min: 1 },
-    { unit: 'oz', size: 1, min: 0 }
-  ],
-  'metric-volume': [
-    { unit: 'l', size: 1000, min: 1 },
-    { unit: 'ml', size: 1, min: 0 }
-  ],
-  'metric-weight': [
-    { unit: 'kg', size: 1000, min: 1 },
-    { unit: 'g', size: 1, min: 0 }
-  ]
+const CHOICES: Record<UnitSystem, Record<Kind, { unit: string; size: number; min: number }[]>> = {
+  us: {
+    volume: [
+      { unit: 'cup', size: 240, min: 1 / 4 },
+      { unit: 'tbsp', size: 15, min: 1 },
+      { unit: 'tsp', size: 5, min: 0 }
+    ],
+    weight: [
+      { unit: 'lb', size: POUND, min: 1 },
+      { unit: 'oz', size: OUNCE, min: 0 }
+    ]
+  },
+  metric: {
+    volume: [
+      { unit: 'l', size: 1000, min: 1 },
+      { unit: 'ml', size: 1, min: 0 }
+    ],
+    weight: [
+      { unit: 'kg', size: 1000, min: 1 },
+      { unit: 'g', size: 1, min: 0 }
+    ]
+  }
 }
 
 /** Whether a quantity reads cleanly, as a whole number or a common fraction. */
@@ -147,19 +157,66 @@ function readsCleanly(quantity: number): boolean {
   return !formatQuantity(quantity).includes('.')
 }
 
+/** The steps a converted US amount is rounded to: eighths of a cup, half tablespoons, … */
+const US_STEPS: Record<string, number> = { cup: 8, tbsp: 2, tsp: 4, lb: 4, oz: 2 }
+
+/** Rounds a converted US amount to what a cook would measure. */
+function roundUs(quantity: number, unit: string): number {
+  const steps = US_STEPS[unit]!
+  return Math.round(quantity * steps) / steps
+}
+
+/** Rounds a converted metric amount: whole ml or g, and two decimals of l or kg. */
+function roundMetric(quantity: number, unit: string): number {
+  if (unit === 'l' || unit === 'kg') return Math.round(quantity * 100) / 100
+  return quantity >= 10 ? Math.round(quantity) : Math.round(quantity * 10) / 10
+}
+
 /**
- * Picks the clearest unit for an amount in a measure's smallest unit: 54 tsp → 1 1/8 cup,
- * 5 tsp → 1 2/3 tbsp, 24 oz → 1 1/2 lb, 1500 g → 1.5 kg.
+ * Picks the clearest unit for an amount in ml or g: 270 ml → 1 1/8 cup, 25 ml → 1 2/3 tbsp,
+ * 680 g → 1 1/2 lb, 1500 g → 1.5 kg. `converted` amounts came from the other system, so they
+ * are rounded to what a cook would measure: 250 ml → 1 cup, 227 g → 8 oz.
  */
-export function bestUnit(measure: Measure, amount: number): { quantity: number; unit: string } {
-  const choices = CHOICES[measure]
-  const metric = measure.startsWith('metric')
-  for (const choice of choices) {
+export function bestUnit(
+  kind: Kind,
+  system: UnitSystem,
+  amount: number,
+  converted = false
+): { quantity: number; unit: string } {
+  const choices = CHOICES[system][kind]
+  if (system === 'metric') {
+    const choice = choices.find((c) => amount / c.size >= c.min)!
     const quantity = amount / choice.size
-    if (quantity >= choice.min && (metric || readsCleanly(quantity))) {
+    return {
+      quantity: converted ? roundMetric(quantity, choice.unit) : quantity,
+      unit: choice.unit
+    }
+  }
+  for (const choice of choices) {
+    const exact = amount / choice.size
+    const quantity = converted ? roundUs(exact, choice.unit) : exact
+    const close = Math.abs(quantity - exact) <= exact * 0.05
+    if (quantity > 0 && quantity >= choice.min && close && readsCleanly(quantity)) {
       return { quantity, unit: choice.unit }
     }
   }
   const smallest = choices[choices.length - 1]!
   return { quantity: amount / smallest.size, unit: smallest.unit }
+}
+
+/**
+ * Shows a measured amount in the chosen system: "1 cup" stays as written for US, and becomes
+ * "240 ml" for metric. Units that don't convert, amounts already in the system, and amounts
+ * too small to measure in US units (2 g of yeast) are kept as written.
+ */
+export function convertAmount(
+  quantity: number | null,
+  unit: string | null,
+  system: UnitSystem
+): { quantity: number | null; unit: string | null } {
+  const measured = unit === null ? null : measuredUnit(unit)
+  if (quantity === null || !measured || measured.system === system) return { quantity, unit }
+  const converted = bestUnit(measured.kind, system, quantity * measured.size, true)
+  // Too small to measure in the other system, such as 2 g of yeast in ounces: keep it as written.
+  return system === 'metric' || readsCleanly(converted.quantity) ? converted : { quantity, unit }
 }

@@ -75,6 +75,13 @@ describe('shopping list repository', () => {
     expect(butter.aisle).toBe('Dairy & eggs')
   })
 
+  it('makes lists in metric when that is the chosen system', () => {
+    const metric = createShoppingRepository(db, () => 'metric')
+    const list = metric.create({ name: 'Pie', recipes: [{ recipeId: pecan }] })
+    expect(list.items.find((i) => i.name === 'flour')).toMatchObject({ quantity: 300, unit: 'ml' })
+    expect(list.items.find((i) => i.name === 'pecans')).toMatchObject({ quantity: 480, unit: 'ml' })
+  })
+
   it('scales a recipe by the number of batches', () => {
     const list = lists.create({ name: 'Party', recipes: [{ recipeId: pecan, scale: 2 }] })
     expect(labels(list.id)).toContain('6 eggs')

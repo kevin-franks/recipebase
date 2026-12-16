@@ -9,6 +9,8 @@ import { registerRecipeHandlers } from './recipes/ipc'
 import { createRecipeRepository } from './recipes/repository'
 import { registerShoppingHandlers } from './shopping/ipc'
 import { createShoppingRepository } from './shopping/repository'
+import { createSettingsRepository } from './settings/repository'
+import { SettingsUpdateSchema } from '@shared/settings'
 import { loadRenderer, mainWindowOptions } from './window'
 
 export interface MainDeps {
@@ -75,7 +77,15 @@ export async function startApp(deps: MainDeps): Promise<DatabaseSync> {
 
   deps.ipcMain.handle(IpcChannels.getAppInfo, () => getAppInfo(deps))
   registerRecipeHandlers(deps.ipcMain, createRecipeRepository(db))
-  registerShoppingHandlers(deps.ipcMain, createShoppingRepository(db))
+  const settings = createSettingsRepository(db)
+  deps.ipcMain.handle(IpcChannels.getSettings, () => settings.get())
+  deps.ipcMain.handle(IpcChannels.updateSettings, (_event, changes: unknown) =>
+    settings.update(SettingsUpdateSchema.parse(changes))
+  )
+  registerShoppingHandlers(
+    deps.ipcMain,
+    createShoppingRepository(db, () => settings.get().units)
+  )
   deps.ipcMain.handle(IpcChannels.copyText, (_event, text: unknown) =>
     deps.writeClipboard(ClipboardTextSchema.parse(text))
   )

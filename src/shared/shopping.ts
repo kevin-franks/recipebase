@@ -1,6 +1,15 @@
 import { z } from 'zod'
 import { formatQuantity, parseQuantity } from './quantity'
-import { bestUnit, isKnownUnit, measuredUnit, singular, unitKey, type Measure } from './units'
+import {
+  bestUnit,
+  convertAmount,
+  isKnownUnit,
+  measuredUnit,
+  singular,
+  unitKey,
+  type Kind,
+  type UnitSystem
+} from './units'
 
 export const AISLES = [
   'Produce',
@@ -158,39 +167,45 @@ export interface MergedItem extends ListEntry {
 interface Group {
   name: string
   names: string[]
-  measure: Measure | null
+  kind: Kind | null
   units: string[]
-  /** In the measure's smallest unit when `measure` is set, else in `unit`. */
+  /** In ml or g when `kind` is set, else in the item's own unit. */
   total: number | null
+  /** Whether any amount came from the other unit system and was converted. */
+  converted: boolean
   sources: string[]
 }
 
 /**
  * Combines ingredients into shopping list items. Matching names merge when their units can be
- * added: the same unit, or units of one measure such as tbsp and cup. Amounts are shown in the
- * clearest unit. Items come out grouped by aisle, in the order they were first seen.
+ * added: the same unit, or units of one kind such as tbsp, cups and ml. Amounts are shown in the
+ * clearest unit of `system`. Items come out grouped by aisle, in the order they were first seen.
  */
-export function mergeEntries(entries: ListEntry[]): MergedItem[] {
+export function mergeEntries(entries: ListEntry[], system: UnitSystem = 'us'): MergedItem[] {
   const groups = new Map<string, Group>()
   for (const entry of entries) {
     const key = `${nameKey(entry.name)}|${unitKey(entry.unit)}`
     const measured = entry.unit === null ? null : measuredUnit(entry.unit)
     const amount = entry.quantity === null ? null : entry.quantity * (measured ? measured.size : 1)
+    const converted = measured !== null && amount !== null && measured.system !== system
+    const unit = entry.unit === null ? null : (measured?.unit ?? entry.unit.trim())
     const group = groups.get(key)
     if (!group) {
       groups.set(key, {
         name: entry.name.trim(),
         names: [entry.name.trim()],
-        measure: measured?.measure ?? null,
-        units: entry.unit === null ? [] : [measured?.unit ?? entry.unit.trim()],
+        kind: measured?.kind ?? null,
+        units: unit === null ? [] : [unit],
         total: amount,
+        converted,
         sources: [...entry.sources]
       })
       continue
     }
     group.names.push(entry.name.trim())
-    if (entry.unit !== null) group.units.push(measured?.unit ?? entry.unit.trim())
+    if (unit !== null) group.units.push(unit)
     if (amount !== null) group.total = (group.total ?? 0) + amount
+    group.converted ||= converted
     for (const source of entry.sources) {
       if (!group.sources.includes(source)) group.sources.push(source)
     }
@@ -199,8 +214,8 @@ export function mergeEntries(entries: ListEntry[]): MergedItem[] {
   const items = [...groups.values()].map((group): MergedItem => {
     let quantity = group.total
     let unit = group.units.length > 0 ? pickSpelling(group.units, quantity) : null
-    if (group.measure && group.total !== null) {
-      ;({ quantity, unit } = bestUnit(group.measure, group.total))
+    if (group.kind && group.total !== null) {
+      ;({ quantity, unit } = bestUnit(group.kind, system, group.total, group.converted))
     }
     return {
       name: pickSpelling(group.names, quantity),
@@ -312,7 +327,7 @@ export interface ShoppingListSummary {
 }
 
 /** The list as markdown checkboxes, for copying into notes or a message. */
-export function listToText(list: ShoppingList): string {
+export function listToText(list: ShoppingList, system: UnitSystem = 'us'): string {
   const lines = [`# ${list.name}`]
   if (list.recipes.length > 0) {
     lines.push('', `For: ${list.recipes.map((r) => recipeLabel(r)).join(', ')}`)
@@ -322,15 +337,19 @@ export function listToText(list: ShoppingList): string {
     if (items.length === 0) continue
     lines.push('', `## ${aisle}`, '')
     for (const item of items) {
-      lines.push(`- [${item.checked ? 'x' : ' '}] ${itemLabel(item)}`)
+      lines.push(`- [${item.checked ? 'x' : ' '}] ${itemLabel(item, system)}`)
     }
   }
   return `${lines.join('\n')}\n`
 }
 
-/** "2 cups flour" */
-export function itemLabel(item: Pick<ShoppingItem, 'quantity' | 'unit' | 'name'>): string {
-  const amount = formatAmount(item.quantity, item.unit)
+/** "2 cups flour", or "480 ml flour" in metric. */
+export function itemLabel(
+  item: Pick<ShoppingItem, 'quantity' | 'unit' | 'name'>,
+  system: UnitSystem = 'us'
+): string {
+  const { quantity, unit } = convertAmount(item.quantity, item.unit, system)
+  const amount = formatAmount(quantity, unit)
   return amount === '' ? item.name : `${amount} ${item.name}`
 }
 

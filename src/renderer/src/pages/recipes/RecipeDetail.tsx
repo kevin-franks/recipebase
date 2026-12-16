@@ -2,6 +2,8 @@ import { ArrowLeft, Pencil, ShoppingBasket, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Ingredient, Recipe, RecipeRef } from '@shared/recipe'
 import { formatQuantity } from '@shared/quantity'
+import { convertAmount } from '@shared/units'
+import { useUnits } from '@renderer/hooks/useUnits'
 import { Button } from '@renderer/components/ui/button'
 import { ConfirmDialog } from '@renderer/components/ui/dialog'
 import { formatMinutes } from '@renderer/lib/format'
@@ -237,6 +239,10 @@ export function RecipeDetail({
   )
 }
 
+function amountText({ quantity, unit }: { quantity: number | null; unit: string | null }) {
+  return [formatQuantity(quantity), unit].filter(Boolean).join(' ')
+}
+
 /** " ×2" for an amount other than 1, so "Pie crust ×2". */
 function times(amount: number): string {
   return amount === 1 ? '' : ` ×${formatQuantity(amount)}`
@@ -262,12 +268,13 @@ function SectionHeading({ title, amount }: { title: string; amount: number }) {
 }
 
 function IngredientList({ ingredients }: { ingredients: Ingredient[] }) {
+  const { units } = useUnits()
   return (
     <ul className="flex flex-col gap-2 text-sm">
       {ingredients.map((ingredient) => (
         <li key={ingredient.id} className="flex gap-2">
           <span className="min-w-20 font-medium tabular-nums">
-            {[formatQuantity(ingredient.quantity), ingredient.unit].filter(Boolean).join(' ')}
+            {amountText(convertAmount(ingredient.quantity, ingredient.unit, units))}
           </span>
           <span>
             {ingredient.name}

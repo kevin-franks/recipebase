@@ -29,6 +29,10 @@ export function createApi(invoke: Invoke): RecipeBaseApi {
       deleteItem: (itemId) => call(IpcChannels.deleteListItem, itemId),
       clearChecked: (id) => call(IpcChannels.clearCheckedItems, id)
     },
+    settings: {
+      get: () => call(IpcChannels.getSettings),
+      update: (changes) => call(IpcChannels.updateSettings, changes)
+    },
     copyText: (text) => call(IpcChannels.copyText, text)
   }
 }

@@ -122,9 +122,21 @@ describe('mergeEntries', () => {
     expect(butter).toMatchObject({ quantity: 1.125, unit: 'cup', sources: ['Crust', 'Filling'] })
   })
 
-  it('keeps US and metric amounts apart', () => {
-    const items = mergeEntries([entry(1, 'cup', 'milk'), entry(250, 'ml', 'milk')])
-    expect(items.map((i) => itemLabel(i))).toEqual(['1 cup milk', '250 ml milk'])
+  it('combines US and metric amounts in the chosen system', () => {
+    const entries = [entry(1, 'cup', 'milk'), entry(250, 'ml', 'milk')]
+    expect(mergeEntries(entries).map((i) => itemLabel(i))).toEqual(['2 cups milk'])
+    expect(mergeEntries(entries, 'metric').map((i) => itemLabel(i, 'metric'))).toEqual([
+      '490 ml milk'
+    ])
+    expect(
+      mergeEntries([entry(8, 'oz', 'cheddar')], 'metric').map((i) => itemLabel(i, 'metric'))
+    ).toEqual(['227 g cheddar'])
+  })
+
+  it('keeps exact amounts that are already in the chosen system', () => {
+    expect(mergeEntries([entry(2.5, 'g', 'yeast')], 'metric')).toMatchObject([
+      { quantity: 2.5, unit: 'g' }
+    ])
   })
 
   it('merges counted units by name and uses a plural spelling for more than one', () => {
@@ -196,6 +208,7 @@ describe('labels', () => {
   it('labels items and recipes', () => {
     expect(itemLabel({ quantity: 2, unit: 'cup', name: 'flour' })).toBe('2 cups flour')
     expect(itemLabel({ quantity: null, unit: null, name: 'salt' })).toBe('salt')
+    expect(itemLabel({ quantity: 2, unit: 'cup', name: 'flour' }, 'metric')).toBe('480 ml flour')
     expect(recipeLabel({ title: 'Apple pie', scale: 1 })).toBe('Apple pie')
     expect(recipeLabel({ title: 'Apple pie', scale: 2 })).toBe('Apple pie ×2')
     expect(recipeLabel({ title: 'Apple pie', scale: 0.5 })).toBe('Apple pie ×1/2')
@@ -264,6 +277,10 @@ describe('listToText', () => {
         ''
       ].join('\n')
     )
+  })
+
+  it('writes amounts in the chosen units', () => {
+    expect(listToText(list, 'metric')).toContain('- [ ] 600 ml flour')
   })
 
   it('leaves out the recipe line for a list made by hand', () => {

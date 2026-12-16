@@ -188,6 +188,15 @@ describe('startApp', () => {
     expect(ctx.ipcHandlers[IpcChannels.getShoppingList]!({}, list.id)).toMatchObject({
       name: 'Groceries'
     })
+    expect(ctx.ipcHandlers[IpcChannels.getSettings]!({})).toEqual({ units: 'us' })
+    expect(ctx.ipcHandlers[IpcChannels.updateSettings]!({}, { units: 'metric' })).toEqual({
+      units: 'metric'
+    })
+    expect(() => ctx.ipcHandlers[IpcChannels.updateSettings]!({}, { units: 'cubits' })).toThrow()
+    const withMilk = ctx.ipcHandlers[IpcChannels.addListItem]!({}, list.id, '1 cup milk') as {
+      items: { quantity: number; unit: string }[]
+    }
+    expect(withMilk.items[0]).toMatchObject({ quantity: 240, unit: 'ml' })
     ctx.ipcHandlers[IpcChannels.copyText]!({}, '- [ ] milk')
     expect(ctx.deps.writeClipboard).toHaveBeenCalledWith('- [ ] milk')
     expect(() => ctx.ipcHandlers[IpcChannels.copyText]!({}, 42)).toThrow()

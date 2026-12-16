@@ -44,6 +44,8 @@ describe('createApi', () => {
     await shopping.deleteItem(5)
     await shopping.clearChecked(1)
     await copyText('hello')
+    await createApi(invoke).settings.get()
+    await createApi(invoke).settings.update({ units: 'metric' })
     expect(invoke.mock.calls).toEqual([
       [IpcChannels.listShoppingLists],
       [IpcChannels.getShoppingList, 1],
@@ -55,7 +57,9 @@ describe('createApi', () => {
       [IpcChannels.setListItemChecked, 5, true],
       [IpcChannels.deleteListItem, 5],
       [IpcChannels.clearCheckedItems, 1],
-      [IpcChannels.copyText, 'hello']
+      [IpcChannels.copyText, 'hello'],
+      [IpcChannels.getSettings],
+      [IpcChannels.updateSettings, { units: 'metric' }]
     ])
   })
 })

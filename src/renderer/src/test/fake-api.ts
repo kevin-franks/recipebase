@@ -7,6 +7,8 @@ import { openDatabase } from '../../../main/db/connection'
 import { migrate } from '../../../main/db/migrations'
 import { createRecipeRepository } from '../../../main/recipes/repository'
 import { createShoppingRepository } from '../../../main/shopping/repository'
+import { createSettingsRepository } from '../../../main/settings/repository'
+import type { SettingsUpdate } from '@shared/settings'
 import { AddRecipesSchema, type ListRecipeInput, type ShoppingListInput } from '@shared/shopping'
 
 /** Runs `work` the way an IPC call would: async, with errors reworded as Electron does. */
@@ -24,7 +26,8 @@ export function createFakeApi(seed: RecipeInput[] = []) {
   const db = openDatabase(':memory:')
   migrate(db)
   const repo = createRecipeRepository(db)
-  const lists = createShoppingRepository(db)
+  const settings = createSettingsRepository(db)
+  const lists = createShoppingRepository(db, () => settings.get().units)
   seed.forEach((input) => repo.create(input))
 
   const api = {
@@ -68,6 +71,12 @@ export function createFakeApi(seed: RecipeInput[] = []) {
       ),
       clearChecked: vi.fn((id: number) =>
         ipc('shopping:clear-checked', () => lists.clearChecked(id))
+      )
+    },
+    settings: {
+      get: vi.fn(() => ipc('settings:get', () => settings.get())),
+      update: vi.fn((changes: SettingsUpdate) =>
+        ipc('settings:update', () => settings.update(changes))
       )
     },
     copyText: vi.fn(async (_text: string) => {})

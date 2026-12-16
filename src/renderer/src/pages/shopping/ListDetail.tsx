@@ -13,6 +13,7 @@ import { Button } from '@renderer/components/ui/button'
 import { ConfirmDialog } from '@renderer/components/ui/dialog'
 import { Input } from '@renderer/components/ui/input'
 import { cn } from '@renderer/lib/utils'
+import { useUnits } from '@renderer/hooks/useUnits'
 
 interface ListDetailProps {
   id: number
@@ -45,6 +46,7 @@ export function ListDetail({ id, onBack, onAddRecipes, onDeleted }: ListDetailPr
   const [notice, setNotice] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const itemId = useId()
+  const { units } = useUnits()
 
   useEffect(() => {
     let active = true
@@ -113,7 +115,7 @@ export function ListDetail({ id, onBack, onAddRecipes, onDeleted }: ListDetailPr
   async function copy() {
     setProblem(null)
     try {
-      await window.api.copyText(listToText(list))
+      await window.api.copyText(listToText(list, units))
       setNotice('Copied the list as text')
     } catch {
       setProblem('The list could not be copied.')
@@ -233,7 +235,7 @@ export function ListDetail({ id, onBack, onAddRecipes, onDeleted }: ListDetailPr
             </h3>
             <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
               {items.map((item) => {
-                const label = itemLabel(item)
+                const label = itemLabel(item, units)
                 return (
                   <li key={item.id} className="flex items-center gap-3 px-3 py-2">
                     <label className="flex flex-1 items-start gap-3 text-sm">

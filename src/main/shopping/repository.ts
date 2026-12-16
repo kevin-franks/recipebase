@@ -16,6 +16,7 @@ import {
 } from '@shared/shopping'
 import { inTransaction } from '../db/transaction'
 import { expandSections } from '../recipes/components'
+import type { UnitSystem } from '@shared/units'
 
 /** A problem the person can fix, shown to them as written. */
 export class ShoppingError extends Error {
@@ -64,7 +65,11 @@ export interface ShoppingRepository {
   clearChecked(id: number): ShoppingList
 }
 
-export function createShoppingRepository(db: DatabaseSync): ShoppingRepository {
+/** `units` gives the unit system lists use, read each time items are merged. */
+export function createShoppingRepository(
+  db: DatabaseSync,
+  units: () => UnitSystem = () => 'us'
+): ShoppingRepository {
   const statements = {
     summaries: db.prepare(`
       SELECT l.id, l.name, l.updated_at,
@@ -161,7 +166,7 @@ export function createShoppingRepository(db: DatabaseSync): ShoppingRepository {
   /** Merges new entries into the items that are not checked off, then saves them in order. */
   function mergeIntoList(listId: number, entries: ListEntry[]): void {
     const open = (statements.openItems.all(listId) as unknown as ItemRow[]).map(toItem)
-    const merged = mergeEntries([...open, ...entries])
+    const merged = mergeEntries([...open, ...entries], units())
     statements.deleteOpenItems.run(listId)
     let position = (statements.lastPosition.get(listId) as { position: number }).position
     for (const item of merged) {

@@ -112,3 +112,25 @@ test('builds one shopping list from two pies that share a crust', async () => {
     userData.cleanup()
   }
 })
+
+test('shows amounts in metric once chosen, and remembers the choice', async () => {
+  const userData = makeUserDataDir()
+  try {
+    let { app, page } = await launchApp(userData.dir)
+    await addRecipe(page, { title: 'Pancakes', ingredients: [['1 1/2', 'cups', 'flour']] })
+    await expect(page.getByRole('region', { name: 'Ingredients' })).toContainText('1 1/2 cups')
+    await nav(page, 'Settings').click()
+    await expect(page.getByRole('radio', { name: /^US/ })).toBeChecked()
+    await page.getByRole('radio', { name: /^Metric/ }).check()
+    await app.close()
+
+    ;({ app, page } = await launchApp(userData.dir, 1))
+    await page.getByRole('button', { name: /^Pancakes/ }).click()
+    await expect(page.getByRole('region', { name: 'Ingredients' })).toContainText('360 ml')
+    await app.close()
+
+    expect(remoteRequests(userData.dir, [0, 1])).toEqual([])
+  } finally {
+    userData.cleanup()
+  }
+})
