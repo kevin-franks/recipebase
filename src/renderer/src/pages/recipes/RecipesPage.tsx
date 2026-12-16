@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import type { Recipe } from '@shared/recipe'
+import type { ImportChoice } from '@shared/sharing'
+import { ExportRecipes } from './ExportRecipes'
+import { ImportRecipes } from './ImportRecipes'
 import { RecipeDetail } from './RecipeDetail'
 import { RecipeForm } from './RecipeForm'
 import { RecipeList } from './RecipeList'
@@ -9,6 +12,8 @@ type View =
   | { mode: 'detail'; id: number }
   | { mode: 'new' }
   | { mode: 'edit'; recipe: Recipe }
+  | { mode: 'export' }
+  | { mode: 'import'; choice: ImportChoice }
 
 interface RecipesPageProps {
   /** Opens straight to this recipe, for example when chosen from search results. */
@@ -22,27 +27,53 @@ export function RecipesPage({ initialRecipeId, onTagSelect, onShop }: RecipesPag
   const [view, setView] = useState<View>(
     initialRecipeId ? { mode: 'detail', id: initialRecipeId } : { mode: 'list' }
   )
-  const toList = () => setView({ mode: 'list' })
+  const [notice, setNotice] = useState<string | null>(null)
+  const toList = (message: string | null = null) => {
+    setNotice(message)
+    setView({ mode: 'list' })
+  }
   const toDetail = (id: number) => setView({ mode: 'detail', id })
+
+  async function chooseImport() {
+    setNotice(null)
+    try {
+      const choice = await window.api.sharing.chooseFiles()
+      if (choice) setView({ mode: 'import', choice })
+    } catch {
+      setNotice('The files could not be opened. Please try again.')
+    }
+  }
 
   switch (view.mode) {
     case 'list':
-      return <RecipeList onOpen={toDetail} onAdd={() => setView({ mode: 'new' })} />
+      return (
+        <RecipeList
+          onOpen={toDetail}
+          onAdd={() => setView({ mode: 'new' })}
+          onImport={() => void chooseImport()}
+          onExport={() => setView({ mode: 'export' })}
+          notice={notice}
+        />
+      )
+    case 'export':
+      return <ExportRecipes onDone={toList} />
+    case 'import':
+      return <ImportRecipes choice={view.choice} onDone={toList} />
     case 'detail':
       return (
         <RecipeDetail
           key={view.id}
           id={view.id}
           onOpen={toDetail}
-          onBack={toList}
+          onBack={() => toList()}
           onEdit={(recipe) => setView({ mode: 'edit', recipe })}
-          onDeleted={toList}
+          onDeleted={() => toList()}
           onTagSelect={onTagSelect}
           onShop={onShop}
         />
       )
     case 'new':
-      return <RecipeForm recipe={null} onSaved={(r) => toDetail(r.id)} onCancel={toList} />
+      return <RecipeForm recipe={null} onSaved={(r) => toDetail(r.id)} onCancel={() => toList()} />
     case 'edit':
       return (
         <RecipeForm

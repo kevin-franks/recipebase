@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, ShoppingBasket, Trash2 } from 'lucide-react'
+import { ArrowLeft, FileDown, Pencil, ShoppingBasket, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Ingredient, Recipe, RecipeRef } from '@shared/recipe'
 import { formatQuantity } from '@shared/quantity'
@@ -8,6 +8,7 @@ import { Button } from '@renderer/components/ui/button'
 import { ConfirmDialog } from '@renderer/components/ui/dialog'
 import { formatMinutes } from '@renderer/lib/format'
 import { TagChips } from '@renderer/components/TagChips'
+import { exportMessage } from './ExportRecipes'
 
 interface RecipeDetailProps {
   id: number
@@ -40,6 +41,7 @@ export function RecipeDetail({
   const [confirming, setConfirming] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
   const [blockedBy, setBlockedBy] = useState<RecipeRef[] | null>(null)
+  const [exported, setExported] = useState<{ ok: boolean; message: string } | null>(null)
 
   useEffect(() => {
     let active = true
@@ -87,6 +89,16 @@ export function RecipeDetail({
   const sectioned = recipe.sections.length > 1
   const withInstructions = recipe.sections.filter((section) => section.instructions)
 
+  async function exportRecipe() {
+    setExported(null)
+    try {
+      const message = exportMessage(await window.api.sharing.export([recipe.id]))
+      if (message) setExported({ ok: true, message })
+    } catch {
+      setExported({ ok: false, message: 'The recipe could not be exported. Please try again.' })
+    }
+  }
+
   async function confirmDelete() {
     try {
       const result = await window.api.recipes.delete(recipe.id)
@@ -129,6 +141,10 @@ export function RecipeDetail({
               Shopping list
             </Button>
           )}
+          <Button variant="outline" onClick={exportRecipe}>
+            <FileDown className="size-4" aria-hidden />
+            Export
+          </Button>
           <Button variant="outline" onClick={() => onEdit(recipe)}>
             <Pencil className="size-4" aria-hidden />
             Edit
@@ -139,6 +155,15 @@ export function RecipeDetail({
           </Button>
         </div>
       </div>
+
+      {exported && (
+        <p
+          role={exported.ok ? 'status' : 'alert'}
+          className={exported.ok ? 'text-sm text-muted-foreground' : 'text-sm text-red-600'}
+        >
+          {exported.message}
+        </p>
+      )}
 
       <header className="flex flex-col gap-2">
         <h2 className="text-3xl font-semibold tracking-tight">{recipe.title}</h2>

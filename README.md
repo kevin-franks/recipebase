@@ -55,6 +55,18 @@ Before a new version changes the database layout, the app saves a backup copy ne
 (`recipebase.db.v<old version>-<date>.bak`). The database uses Node's built-in `node:sqlite`
 module, so there are no native modules to rebuild.
 
+## Sharing recipes as markdown
+
+Recipes export as plain markdown files that open in any text editor. Each file has YAML front matter
+(title, servings, times, tags, included recipes and source), then `## Ingredients` as a list and
+`## Instructions`. Any recipes it includes follow under `## Included recipes`, so one file has
+everything needed to make the dish.
+
+Import reads these files and simple hand-written recipes (a `# Title`, an ingredient list and
+instructions). Before saving, it shows what each file contains: a recipe you already have is
+skipped unless you import it as a copy, and included recipes you already have are linked rather
+than copied.
+
 ## Offline by design
 
 - Fonts and icons are bundled; nothing loads from a CDN.

@@ -7,6 +7,7 @@ import type {
   TagCount
 } from './recipe'
 import type { AppSettings, SettingsUpdate } from './settings'
+import type { ExportResult, ImportChoice, ImportRequest, ImportResult } from './sharing'
 import type {
   ListRecipeInput,
   ShoppingList,
@@ -36,7 +37,10 @@ export const IpcChannels = {
   clearCheckedItems: 'shopping:clear-checked',
   copyText: 'clipboard:write-text',
   getSettings: 'settings:get',
-  updateSettings: 'settings:update'
+  updateSettings: 'settings:update',
+  exportRecipes: 'sharing:export',
+  chooseImportFiles: 'sharing:choose-import',
+  importRecipes: 'sharing:import'
 } as const
 
 export interface AppInfo {
@@ -74,6 +78,13 @@ export interface RecipeBaseApi {
   settings: {
     get(): Promise<AppSettings>
     update(changes: SettingsUpdate): Promise<AppSettings>
+  }
+  sharing: {
+    /** Saves recipes as markdown: one asks where to save the file, several ask for a folder. */
+    export(ids: number[]): Promise<ExportResult>
+    /** Asks for files to import and reads them for a preview. Null if nothing was chosen. */
+    chooseFiles(): Promise<ImportChoice | null>
+    import(request: ImportRequest): Promise<ImportResult>
   }
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>

@@ -33,6 +33,11 @@ export function createApi(invoke: Invoke): RecipeBaseApi {
       get: () => call(IpcChannels.getSettings),
       update: (changes) => call(IpcChannels.updateSettings, changes)
     },
+    sharing: {
+      export: (ids) => call(IpcChannels.exportRecipes, ids),
+      chooseFiles: () => call(IpcChannels.chooseImportFiles),
+      import: (request) => call(IpcChannels.importRecipes, request)
+    },
     copyText: (text) => call(IpcChannels.copyText, text)
   }
 }

@@ -10,6 +10,8 @@ import { createRecipeRepository } from './recipes/repository'
 import { registerShoppingHandlers } from './shopping/ipc'
 import { createShoppingRepository } from './shopping/repository'
 import { createSettingsRepository } from './settings/repository'
+import { registerSharingHandlers, type FileDeps } from './markdown/ipc'
+import { createSharingService } from './markdown/service'
 import { SettingsUpdateSchema } from '@shared/settings'
 import { loadRenderer, mainWindowOptions } from './window'
 
@@ -20,6 +22,8 @@ export interface MainDeps {
   createWindow: (options: ReturnType<typeof mainWindowOptions>) => BrowserWindow
   getAllWindows: () => unknown[]
   writeClipboard: (text: string) => void
+  /** Dialogs and file access for exporting and importing recipes. */
+  files: FileDeps
   platform: NodeJS.Platform
   baseDir: string
   devServerUrl?: string
@@ -76,7 +80,9 @@ export async function startApp(deps: MainDeps): Promise<DatabaseSync> {
   deps.app.on('will-quit', () => db.close())
 
   deps.ipcMain.handle(IpcChannels.getAppInfo, () => getAppInfo(deps))
-  registerRecipeHandlers(deps.ipcMain, createRecipeRepository(db))
+  const recipes = createRecipeRepository(db)
+  registerRecipeHandlers(deps.ipcMain, recipes)
+  registerSharingHandlers(deps.ipcMain, createSharingService(db, recipes), deps.files)
   const settings = createSettingsRepository(db)
   deps.ipcMain.handle(IpcChannels.getSettings, () => settings.get())
   deps.ipcMain.handle(IpcChannels.updateSettings, (_event, changes: unknown) =>

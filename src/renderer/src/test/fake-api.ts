@@ -9,12 +9,15 @@ import { createRecipeRepository } from '../../../main/recipes/repository'
 import { createShoppingRepository } from '../../../main/shopping/repository'
 import { createSettingsRepository } from '../../../main/settings/repository'
 import type { SettingsUpdate } from '@shared/settings'
+import type { ExportResult, ImportChoice, ImportRequest, ImportResult } from '@shared/sharing'
+import { registerSharingHandlers, type FileDeps } from '../../../main/markdown/ipc'
+import { createSharingService } from '../../../main/markdown/service'
 import { AddRecipesSchema, type ListRecipeInput, type ShoppingListInput } from '@shared/shopping'
 
 /** Runs `work` the way an IPC call would: async, with errors reworded as Electron does. */
-async function ipc<T>(channel: string, work: () => T): Promise<T> {
+async function ipc<T>(channel: string, work: () => T | Promise<T>): Promise<T> {
   try {
-    return structuredClone(work())
+    return structuredClone(await work())
   } catch (error) {
     const { name, message } = error as Error
     throw new Error(`Error invoking remote method '${channel}': ${name}: ${message}`)
@@ -29,6 +32,39 @@ export function createFakeApi(seed: RecipeInput[] = []) {
   const settings = createSettingsRepository(db)
   const lists = createShoppingRepository(db, () => settings.get().units)
   seed.forEach((input) => repo.create(input))
+
+  // Files and dialogs: tests set what the next dialog returns and read what was written.
+  const files = {
+    disk: {} as Record<string, string>,
+    /** Where the next save dialog saves, or null to cancel it. */
+    savePath: null as string | null,
+    /** What the next open dialog picks, or null to cancel it. */
+    openPaths: null as string[] | null
+  }
+  const fileDeps: FileDeps = {
+    showSaveDialog: async () =>
+      files.savePath ? { canceled: false, filePath: files.savePath } : { canceled: true },
+    showOpenDialog: async () =>
+      files.openPaths
+        ? { canceled: false, filePaths: files.openPaths }
+        : { canceled: true, filePaths: [] },
+    readFile: async (path) => files.disk[path]!,
+    writeFile: async (path, content) => {
+      files.disk[path] = content
+    },
+    fileSize: async (path) => files.disk[path]!.length,
+    exists: (path) => path in files.disk
+  }
+  const handlers: Record<string, (...args: unknown[]) => unknown> = {}
+  registerSharingHandlers(
+    {
+      handle: (channel: string, fn: (...args: unknown[]) => unknown) => (handlers[channel] = fn)
+    } as never,
+    createSharingService(db, repo),
+    fileDeps
+  )
+  const handle = <T>(channel: string, ...args: unknown[]) =>
+    ipc(channel, () => handlers[channel]!({}, ...args) as T | Promise<T>)
 
   const api = {
     getAppInfo: vi.fn(async () => ({ name: 'RecipeBase', version: '0.1.0', platform: 'darwin' })),
@@ -79,9 +115,14 @@ export function createFakeApi(seed: RecipeInput[] = []) {
         ipc('settings:update', () => settings.update(changes))
       )
     },
+    sharing: {
+      export: vi.fn((ids: number[]) => handle<ExportResult>('sharing:export', ids)),
+      chooseFiles: vi.fn(() => handle<ImportChoice | null>('sharing:choose-import')),
+      import: vi.fn((request: ImportRequest) => handle<ImportResult>('sharing:import', request))
+    },
     copyText: vi.fn(async (_text: string) => {})
   } satisfies RecipeBaseApi
 
   window.api = api
-  return api
+  return Object.assign(api, { files })
 }

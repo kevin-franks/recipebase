@@ -81,6 +81,14 @@ function makeDeps(overrides: Partial<MainDeps> = {}) {
     }),
     getAllWindows: () => openWindows,
     writeClipboard: vi.fn(),
+    files: {
+      showSaveDialog: vi.fn(async () => ({ canceled: true })),
+      showOpenDialog: vi.fn(async () => ({ canceled: true, filePaths: [] })),
+      readFile: vi.fn(),
+      writeFile: vi.fn(),
+      fileSize: vi.fn(),
+      exists: vi.fn(() => false)
+    },
     platform: 'win32',
     baseDir: '/out/main',
     ...overrides
@@ -197,6 +205,7 @@ describe('startApp', () => {
       items: { quantity: number; unit: string }[]
     }
     expect(withMilk.items[0]).toMatchObject({ quantity: 240, unit: 'ml' })
+    await expect(ctx.ipcHandlers[IpcChannels.chooseImportFiles]!({})).resolves.toBeNull()
     ctx.ipcHandlers[IpcChannels.copyText]!({}, '- [ ] milk')
     expect(ctx.deps.writeClipboard).toHaveBeenCalledWith('- [ ] milk')
     expect(() => ctx.ipcHandlers[IpcChannels.copyText]!({}, 42)).toThrow()

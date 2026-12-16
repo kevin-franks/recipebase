@@ -46,6 +46,9 @@ describe('createApi', () => {
     await copyText('hello')
     await createApi(invoke).settings.get()
     await createApi(invoke).settings.update({ units: 'metric' })
+    await createApi(invoke).sharing.export([1, 2])
+    await createApi(invoke).sharing.chooseFiles()
+    await createApi(invoke).sharing.import([{ key: '1' }])
     expect(invoke.mock.calls).toEqual([
       [IpcChannels.listShoppingLists],
       [IpcChannels.getShoppingList, 1],
@@ -59,7 +62,10 @@ describe('createApi', () => {
       [IpcChannels.clearCheckedItems, 1],
       [IpcChannels.copyText, 'hello'],
       [IpcChannels.getSettings],
-      [IpcChannels.updateSettings, { units: 'metric' }]
+      [IpcChannels.updateSettings, { units: 'metric' }],
+      [IpcChannels.exportRecipes, [1, 2]],
+      [IpcChannels.chooseImportFiles],
+      [IpcChannels.importRecipes, [{ key: '1' }]]
     ])
   })
 })
