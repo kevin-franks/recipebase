@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Pencil, ShoppingBasket, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Ingredient, Recipe, RecipeRef } from '@shared/recipe'
 import { formatQuantity } from '@shared/quantity'
@@ -15,6 +15,8 @@ interface RecipeDetailProps {
   onTagSelect?: (tag: string) => void
   /** Opens another recipe, such as one this recipe includes. */
   onOpen: (id: number) => void
+  /** Starts a shopping list with this recipe. */
+  onShop?: (id: number) => void
 }
 
 type State =
@@ -29,7 +31,8 @@ export function RecipeDetail({
   onEdit,
   onDeleted,
   onTagSelect,
-  onOpen
+  onOpen,
+  onShop
 }: RecipeDetailProps) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [confirming, setConfirming] = useState(false)
@@ -118,6 +121,12 @@ export function RecipeDetail({
       <div className="flex items-center justify-between gap-4">
         {back}
         <div className="flex gap-2">
+          {onShop && (
+            <Button variant="outline" onClick={() => onShop(recipe.id)}>
+              <ShoppingBasket className="size-4" aria-hidden />
+              Shopping list
+            </Button>
+          )}
           <Button variant="outline" onClick={() => onEdit(recipe)}>
             <Pencil className="size-4" aria-hidden />
             Edit

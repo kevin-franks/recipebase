@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, session } from 'electron'
 import { startApp } from './app'
 
 void startApp({
@@ -7,6 +7,7 @@ void startApp({
   getSession: () => session.defaultSession,
   createWindow: (options) => new BrowserWindow(options),
   getAllWindows: () => BrowserWindow.getAllWindows(),
+  writeClipboard: (text) => clipboard.writeText(text),
   platform: process.platform,
   baseDir: __dirname,
   devServerUrl: process.env['ELECTRON_RENDERER_URL'],

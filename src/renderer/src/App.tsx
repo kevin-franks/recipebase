@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { NAV_ITEMS, type PageId } from './components/navigation'
 import { useTheme } from './hooks/useTheme'
-import { ShoppingPage } from './pages/Pages'
 import { RecipesPage } from './pages/recipes/RecipesPage'
 import { SearchPage } from './pages/search/SearchPage'
+import { ShoppingPage } from './pages/shopping/ShoppingPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 interface Location {
@@ -30,6 +30,7 @@ export function App() {
             key={location.visit}
             initialRecipeId={location.recipeId}
             onTagSelect={(tag) => go({ page: 'search', tags: [tag] })}
+            onShop={(id) => go({ page: 'shopping', recipeId: id })}
           />
         )
       case 'search':
@@ -41,22 +42,22 @@ export function App() {
           />
         )
       case 'shopping':
-        return <ShoppingPage />
+        return <ShoppingPage key={location.visit} initialRecipeId={location.recipeId} />
       case 'settings':
         return <SettingsPage />
     }
   }
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full print:block print:h-auto">
       <Sidebar
         current={location.page}
         onNavigate={(page) => go({ page })}
         theme={theme}
         onThemeChange={setTheme}
       />
-      <main className="flex flex-1 flex-col gap-6 overflow-y-auto p-8">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <main className="flex flex-1 flex-col gap-6 overflow-y-auto p-8 print:overflow-visible print:p-0">
+        <h1 className="text-2xl font-semibold tracking-tight print:hidden">{title}</h1>
         {renderPage()}
       </main>
     </div>

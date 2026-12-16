@@ -13,7 +13,7 @@ interface SidebarProps {
 
 export function Sidebar({ current, onNavigate, theme, onThemeChange }: SidebarProps) {
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-muted/50 p-4">
+    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-muted/50 p-4 print:hidden">
       <div className="mb-6 flex items-center gap-2 px-2">
         <ChefHat className="size-6 text-primary" aria-hidden />
         <span className="text-lg font-semibold tracking-tight">RecipeBase</span>

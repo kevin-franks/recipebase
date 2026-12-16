@@ -14,9 +14,11 @@ interface RecipesPageProps {
   /** Opens straight to this recipe, for example when chosen from search results. */
   initialRecipeId?: number
   onTagSelect?: (tag: string) => void
+  /** Starts a shopping list from a recipe. */
+  onShop?: (id: number) => void
 }
 
-export function RecipesPage({ initialRecipeId, onTagSelect }: RecipesPageProps = {}) {
+export function RecipesPage({ initialRecipeId, onTagSelect, onShop }: RecipesPageProps = {}) {
   const [view, setView] = useState<View>(
     initialRecipeId ? { mode: 'detail', id: initialRecipeId } : { mode: 'list' }
   )
@@ -36,6 +38,7 @@ export function RecipesPage({ initialRecipeId, onTagSelect }: RecipesPageProps =
           onEdit={(recipe) => setView({ mode: 'edit', recipe })}
           onDeleted={toList}
           onTagSelect={onTagSelect}
+          onShop={onShop}
         />
       )
     case 'new':

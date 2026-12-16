@@ -80,6 +80,7 @@ function makeDeps(overrides: Partial<MainDeps> = {}) {
       return window as unknown as BrowserWindow
     }),
     getAllWindows: () => openWindows,
+    writeClipboard: vi.fn(),
     platform: 'win32',
     baseDir: '/out/main',
     ...overrides
@@ -173,6 +174,24 @@ describe('startApp', () => {
     expect(ctx.ipcHandlers[IpcChannels.getRecipe]!({}, created.id)).toMatchObject({ title: 'Soup' })
     ctx.appHandlers['will-quit']!()
     expect(db.isOpen).toBe(false)
+  })
+
+  it('stores shopping lists and copies text to the clipboard', async () => {
+    const ctx = makeDeps()
+    const db = await startApp(ctx.deps)
+    const list = (await ctx.ipcHandlers[IpcChannels.createShoppingList]!(
+      {},
+      { name: 'Groceries' }
+    )) as {
+      id: number
+    }
+    expect(ctx.ipcHandlers[IpcChannels.getShoppingList]!({}, list.id)).toMatchObject({
+      name: 'Groceries'
+    })
+    ctx.ipcHandlers[IpcChannels.copyText]!({}, '- [ ] milk')
+    expect(ctx.deps.writeClipboard).toHaveBeenCalledWith('- [ ] milk')
+    expect(() => ctx.ipcHandlers[IpcChannels.copyText]!({}, 42)).toThrow()
+    db.close()
   })
 
   it('turns the spellchecker off in every new session', async () => {

@@ -12,6 +12,7 @@ import {
   type TagCount,
   type ValidRecipeInput
 } from '@shared/recipe'
+import { inTransaction } from '../db/transaction'
 import { ancestorIds, checkComponents, expandSections, usedIn } from './components'
 import { toFtsQuery } from './search'
 
@@ -169,17 +170,7 @@ export function createRecipeRepository(db: DatabaseSync): RecipeRepository {
     }
   }
 
-  function transaction<T>(work: () => T): T {
-    db.exec('BEGIN')
-    try {
-      const result = work()
-      db.exec('COMMIT')
-      return result
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
-    }
-  }
+  const transaction = <T>(work: () => T): T => inTransaction(db, work)
 
   function toSummary(row: SummaryRow): RecipeSummary {
     return {

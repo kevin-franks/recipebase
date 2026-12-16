@@ -6,6 +6,8 @@ import type { RecipeInput } from '@shared/recipe'
 import { openDatabase } from '../../../main/db/connection'
 import { migrate } from '../../../main/db/migrations'
 import { createRecipeRepository } from '../../../main/recipes/repository'
+import { createShoppingRepository } from '../../../main/shopping/repository'
+import { AddRecipesSchema, type ListRecipeInput, type ShoppingListInput } from '@shared/shopping'
 
 /** Runs `work` the way an IPC call would: async, with errors reworded as Electron does. */
 async function ipc<T>(channel: string, work: () => T): Promise<T> {
@@ -22,6 +24,7 @@ export function createFakeApi(seed: RecipeInput[] = []) {
   const db = openDatabase(':memory:')
   migrate(db)
   const repo = createRecipeRepository(db)
+  const lists = createShoppingRepository(db)
   seed.forEach((input) => repo.create(input))
 
   const api = {
@@ -40,7 +43,34 @@ export function createFakeApi(seed: RecipeInput[] = []) {
     },
     tags: {
       list: vi.fn(() => ipc('tags:list', () => repo.listTags()))
-    }
+    },
+    shopping: {
+      list: vi.fn(() => ipc('shopping:list', () => lists.list())),
+      get: vi.fn((id: number) => ipc('shopping:get', () => lists.get(id))),
+      create: vi.fn((input: ShoppingListInput) =>
+        ipc('shopping:create', () => lists.create(input))
+      ),
+      rename: vi.fn((id: number, name: string) =>
+        ipc('shopping:rename', () => lists.rename(id, name))
+      ),
+      delete: vi.fn((id: number) => ipc('shopping:delete', () => lists.delete(id))),
+      addRecipes: vi.fn((id: number, recipes: ListRecipeInput[]) =>
+        ipc('shopping:add-recipes', () => lists.addRecipes(id, AddRecipesSchema.parse(recipes)))
+      ),
+      addItem: vi.fn((id: number, text: string) =>
+        ipc('shopping:add-item', () => lists.addItem(id, text))
+      ),
+      setChecked: vi.fn((itemId: number, checked: boolean) =>
+        ipc('shopping:set-checked', () => lists.setChecked(itemId, checked))
+      ),
+      deleteItem: vi.fn((itemId: number) =>
+        ipc('shopping:delete-item', () => lists.deleteItem(itemId))
+      ),
+      clearChecked: vi.fn((id: number) =>
+        ipc('shopping:clear-checked', () => lists.clearChecked(id))
+      )
+    },
+    copyText: vi.fn(async (_text: string) => {})
   } satisfies RecipeBaseApi
 
   window.api = api

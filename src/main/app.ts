@@ -1,11 +1,14 @@
 import type { App, BrowserWindow, IpcMain, Session } from 'electron'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
 import { IpcChannels, type AppInfo } from '@shared/ipc'
 import { openAppDatabase } from './db/connection'
 import { isAllowedUrl } from './network-policy'
 import { registerRecipeHandlers } from './recipes/ipc'
 import { createRecipeRepository } from './recipes/repository'
+import { registerShoppingHandlers } from './shopping/ipc'
+import { createShoppingRepository } from './shopping/repository'
 import { loadRenderer, mainWindowOptions } from './window'
 
 export interface MainDeps {
@@ -14,6 +17,7 @@ export interface MainDeps {
   getSession: () => Pick<Session, 'webRequest' | 'setSpellCheckerEnabled'>
   createWindow: (options: ReturnType<typeof mainWindowOptions>) => BrowserWindow
   getAllWindows: () => unknown[]
+  writeClipboard: (text: string) => void
   platform: NodeJS.Platform
   baseDir: string
   devServerUrl?: string
@@ -46,6 +50,8 @@ export function openMainWindow(deps: MainDeps): BrowserWindow {
 
 export const DATABASE_FILE = 'recipebase.db'
 
+const ClipboardTextSchema = z.string().max(100_000)
+
 export async function startApp(deps: MainDeps): Promise<DatabaseSync> {
   if (deps.userDataDir) deps.app.setPath('userData', deps.userDataDir)
 
@@ -69,6 +75,10 @@ export async function startApp(deps: MainDeps): Promise<DatabaseSync> {
 
   deps.ipcMain.handle(IpcChannels.getAppInfo, () => getAppInfo(deps))
   registerRecipeHandlers(deps.ipcMain, createRecipeRepository(db))
+  registerShoppingHandlers(deps.ipcMain, createShoppingRepository(db))
+  deps.ipcMain.handle(IpcChannels.copyText, (_event, text: unknown) =>
+    deps.writeClipboard(ClipboardTextSchema.parse(text))
+  )
   openMainWindow(deps)
 
   deps.app.on('activate', () => {

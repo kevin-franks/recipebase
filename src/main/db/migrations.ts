@@ -92,6 +92,44 @@ export const MIGRATIONS: readonly Migration[] = [
 
       CREATE INDEX recipe_components_component ON recipe_components(component_id);
     `
+  },
+  {
+    version: 4,
+    name: 'shopping lists',
+    sql: `
+      CREATE TABLE shopping_lists (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      -- The recipes a list was made from. A deleted recipe keeps its title here.
+      CREATE TABLE shopping_list_recipes (
+        list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        scale REAL NOT NULL CHECK (scale > 0)
+      );
+
+      CREATE INDEX shopping_list_recipes_list ON shopping_list_recipes(list_id, position);
+      CREATE INDEX shopping_list_recipes_recipe ON shopping_list_recipes(recipe_id);
+
+      CREATE TABLE shopping_list_items (
+        id INTEGER PRIMARY KEY,
+        list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        quantity REAL,
+        unit TEXT,
+        aisle TEXT NOT NULL,
+        checked INTEGER NOT NULL DEFAULT 0 CHECK (checked IN (0, 1)),
+        sources TEXT NOT NULL DEFAULT '[]'
+      );
+
+      CREATE INDEX shopping_list_items_list ON shopping_list_items(list_id, position);
+    `
   }
 ]
 

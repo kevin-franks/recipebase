@@ -29,4 +29,33 @@ describe('createApi', () => {
       [IpcChannels.listTags]
     ])
   })
+
+  it('sends each shopping list call to its own channel with its arguments', async () => {
+    const invoke = vi.fn().mockResolvedValue('ok')
+    const { shopping, copyText } = createApi(invoke)
+    await shopping.list()
+    await shopping.get(1)
+    await shopping.create({ name: 'Groceries' })
+    await shopping.rename(1, 'Party')
+    await shopping.delete(1)
+    await shopping.addRecipes(1, [{ recipeId: 2 }])
+    await shopping.addItem(1, 'milk')
+    await shopping.setChecked(5, true)
+    await shopping.deleteItem(5)
+    await shopping.clearChecked(1)
+    await copyText('hello')
+    expect(invoke.mock.calls).toEqual([
+      [IpcChannels.listShoppingLists],
+      [IpcChannels.getShoppingList, 1],
+      [IpcChannels.createShoppingList, { name: 'Groceries' }],
+      [IpcChannels.renameShoppingList, 1, 'Party'],
+      [IpcChannels.deleteShoppingList, 1],
+      [IpcChannels.addRecipesToList, 1, [{ recipeId: 2 }]],
+      [IpcChannels.addListItem, 1, 'milk'],
+      [IpcChannels.setListItemChecked, 5, true],
+      [IpcChannels.deleteListItem, 5],
+      [IpcChannels.clearCheckedItems, 1],
+      [IpcChannels.copyText, 'hello']
+    ])
+  })
 })

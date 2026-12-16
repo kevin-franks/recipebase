@@ -4,6 +4,7 @@ const electron = {
   app: { name: 'app' },
   ipcMain: { name: 'ipc' },
   session: { defaultSession: { name: 'session' } },
+  clipboard: { writeText: vi.fn() },
   BrowserWindow
 }
 
@@ -20,6 +21,8 @@ describe('main entry point', () => {
     expect(deps.ipcMain).toBe(electron.ipcMain)
     expect(deps.getSession()).toBe(electron.session.defaultSession)
     expect(deps.getAllWindows()).toEqual(['w'])
+    deps.writeClipboard('milk')
+    expect(electron.clipboard.writeText).toHaveBeenCalledWith('milk')
     deps.createWindow({ width: 1 })
     expect(BrowserWindow).toHaveBeenCalledWith({ width: 1 })
     expect(deps.platform).toBe(process.platform)

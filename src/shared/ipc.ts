@@ -6,6 +6,12 @@ import type {
   RecipeSummary,
   TagCount
 } from './recipe'
+import type {
+  ListRecipeInput,
+  ShoppingList,
+  ShoppingListInput,
+  ShoppingListSummary
+} from './shopping'
 
 /** IPC channel names shared by the main process and the preload bridge. */
 export const IpcChannels = {
@@ -16,7 +22,18 @@ export const IpcChannels = {
   updateRecipe: 'recipes:update',
   deleteRecipe: 'recipes:delete',
   searchRecipes: 'recipes:search',
-  listTags: 'tags:list'
+  listTags: 'tags:list',
+  listShoppingLists: 'shopping:list',
+  getShoppingList: 'shopping:get',
+  createShoppingList: 'shopping:create',
+  renameShoppingList: 'shopping:rename',
+  deleteShoppingList: 'shopping:delete',
+  addRecipesToList: 'shopping:add-recipes',
+  addListItem: 'shopping:add-item',
+  setListItemChecked: 'shopping:set-checked',
+  deleteListItem: 'shopping:delete-item',
+  clearCheckedItems: 'shopping:clear-checked',
+  copyText: 'clipboard:write-text'
 } as const
 
 export interface AppInfo {
@@ -39,4 +56,18 @@ export interface RecipeBaseApi {
   tags: {
     list(): Promise<TagCount[]>
   }
+  shopping: {
+    list(): Promise<ShoppingListSummary[]>
+    get(id: number): Promise<ShoppingList | null>
+    create(input: ShoppingListInput): Promise<ShoppingList>
+    rename(id: number, name: string): Promise<ShoppingList>
+    delete(id: number): Promise<boolean>
+    addRecipes(id: number, recipes: ListRecipeInput[]): Promise<ShoppingList>
+    addItem(id: number, text: string): Promise<ShoppingList>
+    setChecked(itemId: number, checked: boolean): Promise<ShoppingList>
+    deleteItem(itemId: number): Promise<ShoppingList>
+    clearChecked(id: number): Promise<ShoppingList>
+  }
+  /** Copies text to the system clipboard. */
+  copyText(text: string): Promise<void>
 }

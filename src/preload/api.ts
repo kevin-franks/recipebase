@@ -16,6 +16,19 @@ export function createApi(invoke: Invoke): RecipeBaseApi {
     },
     tags: {
       list: () => call(IpcChannels.listTags)
-    }
+    },
+    shopping: {
+      list: () => call(IpcChannels.listShoppingLists),
+      get: (id) => call(IpcChannels.getShoppingList, id),
+      create: (input) => call(IpcChannels.createShoppingList, input),
+      rename: (id, name) => call(IpcChannels.renameShoppingList, id, name),
+      delete: (id) => call(IpcChannels.deleteShoppingList, id),
+      addRecipes: (id, recipes) => call(IpcChannels.addRecipesToList, id, recipes),
+      addItem: (id, text) => call(IpcChannels.addListItem, id, text),
+      setChecked: (itemId, checked) => call(IpcChannels.setListItemChecked, itemId, checked),
+      deleteItem: (itemId) => call(IpcChannels.deleteListItem, itemId),
+      clearChecked: (id) => call(IpcChannels.clearCheckedItems, id)
+    },
+    copyText: (text) => call(IpcChannels.copyText, text)
   }
 }
